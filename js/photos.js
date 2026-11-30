@@ -4,10 +4,12 @@
 (() => {
 /* ================= photos =================
    Each event (a quest, or a calendar day) is a doc fotos/<key> = {items:[{id, at}]};
-   the images themselves live in the artifact's asset store. */
+   the images themselves live in the artifact's asset store.
+   Storage keys (fotos/…, dia-YYYY-MM-DD, perfiles/party, eventos/fechas) keep their original Spanish
+   names on purpose: renaming them would hide the photos of trips that are already published. */
 const MAXW = 1600;
 let db = null, assets = null;
-const fotos = {};            // key -> [{id, at}]
+const photoLists = {};       // key -> [{id, at}]
 const chain = {};            // key -> pending write promise (one write at a time per doc)
 const msgs = {};             // key -> {text, err}
 const labels = {};           // key -> human label
@@ -20,7 +22,7 @@ document.querySelectorAll('.quest').forEach(q => {
   const id = q.querySelector('.q-check input')?.id; if (!id) return;
   const el = document.createElement('div'); el.className = 'ph'; el.hidden = true;
   q.querySelector(':scope > div').appendChild(el);
-  labels[id] = (q.querySelector('.q-name')?.textContent || '').replace(/^\d+\s+[A-ZÁÉÍÓÚ]{3}/, '').replace(/^(TOUR|MISIÓN)/, '').trim();
+  labels[id] = (q.querySelector('.q-name')?.textContent || '').replace(/^\d+\s+[A-Z]{3}/, '').replace(/^(TOUR|QUEST)/, '').trim();
   blocks.push({el, key: () => id});
 });
 blocks.push({el: dayEl, key: () => window.__phDay || null});
@@ -28,11 +30,11 @@ window.__phDayChanged = () => render(dayEl, window.__phDay);
 
 const urlOf = id => '/_blob/' + id;
 
-/* ================= party: three players =================
+/* ================= party: up to six players =================
    Names live in the shared doc perfiles/party; which player this device is lives in localStorage. */
 const TRIP = window.TRIP || {};
 const DEFAULT_AV = ['...hhhh...', '..hhhhhh..', '.hhhhhhhh.', '.hhsssshh.', '..skssks..', '..ssssss..', '..ssmmss..', '...ssss...', '....ss....', '.cccccccc.'];
-const PARTY_CFG = (Array.isArray(TRIP.party) && TRIP.party.length ? TRIP.party : [{id: 'p1', name: 'Jugador 1', color: '#ffd23f'}]).slice(0, 6);
+const PARTY_CFG = (Array.isArray(TRIP.party) && TRIP.party.length ? TRIP.party : [{id: 'p1', name: 'Player 1', color: '#ffd23f'}]).slice(0, 6);
 const PIDS = PARTY_CFG.map(p => p.id);
 const PDEF = Object.fromEntries(PARTY_CFG.map(p => [p.id, {name: p.name || p.id, color: p.color || '#ffd23f'}]));
 const AV = Object.fromEntries(PARTY_CFG.map(p => [p.id, Array.isArray(p.avatar) && p.avatar.length ? p.avatar : DEFAULT_AV]));
@@ -57,13 +59,13 @@ function avatar(p, px) {
 const partyBox = document.getElementById('party'), partyRow = document.getElementById('party-row'), partyS = document.getElementById('party-s');
 const whoDlg = document.getElementById('who'), whoRow = document.getElementById('who-row');
 let editingNames = false, whoResolve = null;
-if (PIDS.length === 1) document.getElementById('party-edit').textContent = '✎ NOMBRE';
+if (PIDS.length === 1) document.getElementById('party-edit').textContent = '✎ NAME';
 partyRow.style.setProperty('--np', PIDS.length); whoRow.style.setProperty('--np', PIDS.length);
 partyRow.classList.toggle('solo', PIDS.length === 1);
 { const fl = (TRIP.flavor || {}).party; document.getElementById('party-t').textContent = 'PARTY' + (fl ? ' · ' + fl : ''); }
 function counts() {
   const n = Object.fromEntries(PIDS.map(p => [p, 0]));
-  Object.values(fotos).forEach(items => items.forEach(it => { if (n[it.by] !== undefined) n[it.by]++; }));
+  Object.values(photoLists).forEach(items => items.forEach(it => { if (n[it.by] !== undefined) n[it.by]++; }));
   return n;
 }
 function member(p, onPick, withCount) {
@@ -72,7 +74,7 @@ function member(p, onPick, withCount) {
   b.setAttribute('aria-pressed', me === p ? 'true' : 'false');
   const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = pName(p);
   b.append(avatar(p), nm);
-  if (withCount) { const ct = document.createElement('span'); ct.className = 'ct'; ct.textContent = '×' + withCount[p] + ' FOTOS'; b.appendChild(ct); }
+  if (withCount) { const ct = document.createElement('span'); ct.className = 'ct'; ct.textContent = '×' + withCount[p] + ' PHOTOS'; b.appendChild(ct); }
   b.addEventListener('click', () => onPick(p));
   return b;
 }
@@ -83,7 +85,7 @@ function setMe(p) {
 function renderParty() {
   if (!db) { partyBox.hidden = true; return; }
   partyBox.hidden = false;
-  partyS.textContent = me ? 'Juegas como ' + pName(me) : '¿Quién juega en este móvil?';
+  partyS.textContent = me ? 'Playing as ' + pName(me) : 'Who\'s playing on this phone?';
   if (editingNames) return;
   const n = counts();
   partyRow.replaceChildren(...PIDS.map(p => member(p, setMe, n)));
@@ -95,10 +97,10 @@ document.getElementById('party-edit').addEventListener('click', e => {
   partyRow.replaceChildren(...PIDS.map(p => {
     const w = document.createElement('div'); w.className = 'pl'; w.style.setProperty('--pc', party[p].color); w.style.cursor = 'default';
     const inp = document.createElement('input'); inp.className = 'pl-in'; inp.maxLength = 14; inp.value = pName(p); inp.dataset.p = p;
-    inp.setAttribute('aria-label', 'Nombre del jugador ' + p.slice(1));
+    inp.setAttribute('aria-label', 'Player name ' + p.slice(1));
     w.append(avatar(p), inp); return w;
   }));
-  const save = document.createElement('button'); save.type = 'button'; save.className = 'btn sm'; save.textContent = 'GUARDAR NOMBRES';
+  const save = document.createElement('button'); save.type = 'button'; save.className = 'btn sm'; save.textContent = 'SAVE NAMES';
   const note = document.createElement('span'); note.className = 'party-h'; 
   const wrap = document.createElement('div'); wrap.style.cssText = 'display:flex;gap:8px;align-items:center;flex-wrap:wrap'; wrap.append(save, note);
   partyRow.after(wrap);
@@ -111,8 +113,8 @@ document.getElementById('party-edit').addEventListener('click', e => {
       await db.doc('perfiles/party').set(next);
       party = next; editingNames = false; wrap.remove(); btn.hidden = false; renderAll();
     } catch (err) {
-      save.disabled = false; save.textContent = 'GUARDAR NOMBRES';
-      note.textContent = err && err.code === 'invalid_argument' ? 'No tienes permiso para cambiar los nombres.' : 'No se pudo guardar.';
+      save.disabled = false; save.textContent = 'SAVE NAMES';
+      note.textContent = err && err.code === 'invalid_argument' ? 'You don\'t have permission to change the names.' : 'Could not save.';
     }
   });
   partyRow.addEventListener('keydown', ev => { if (ev.key === 'Enter') save.click(); });
@@ -149,7 +151,7 @@ function pixelPic(id, w, h, holder) {
 const STEP = 4;   // angles snap to 4° steps so the stack reads as deliberate, not smooth
 function pile(key, items) {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'ph-pile';
-  b.setAttribute('aria-label', `Ver ${items.length} fotos`);
+  b.setAttribute('aria-label', `See ${items.length} photos`);
   const top = items.slice(-5);                 // newest on top
   top.forEach((it, j) => {
     const d = document.createElement('span'); d.className = 'pp';
@@ -164,19 +166,19 @@ function pile(key, items) {
 }
 function render(el, key) {
   if (!db || !key) { el.hidden = true; return; }
-  const items = fotos[key] || [], m = msgs[key];
+  const items = photoLists[key] || [], m = msgs[key];
   el.replaceChildren();
   if (items.length > 2) el.appendChild(pile(key, items));
   else items.forEach((it, i) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'ph-t';
-    b.setAttribute('aria-label', 'Ver foto ' + (i + 1));
+    b.setAttribute('aria-label', 'See photo ' + (i + 1));
     b.appendChild(pixelPic(it.id, 25, 25, b));
     b.addEventListener('click', () => openLb(key, i));
     el.appendChild(b);
   });
   if (assets) {
     const a = document.createElement('button'); a.type = 'button'; a.className = 'ph-add';
-    a.textContent = '+ FOTO'; a.disabled = !!chain[key];
+    a.textContent = '+ PHOTO'; a.disabled = !!chain[key];
     a.addEventListener('click', async () => { if (!(await ensurePlayer())) return; pickKey = key; fileIn.value = ''; fileIn.click(); });
     el.appendChild(a);
   }
@@ -184,7 +186,7 @@ function render(el, key) {
   el.hidden = !el.childElementCount;
 }
 const renderAll = () => { blocks.forEach(b => render(b.el, b.key())); renderDates(); renderAlbum(); renderParty(); if (window.__stageRefresh) window.__stageRefresh(); };
-window.__phCount = key => (fotos[key] || []).length;
+window.__phCount = key => (photoLists[key] || []).length;
 const renderKey = key => blocks.forEach(b => { if (b.key() === key) render(b.el, key); });
 const say = (key, text, err) => { if (text) msgs[key] = {text, err}; else delete msgs[key]; renderKey(key); };
 
@@ -201,10 +203,10 @@ async function shrink(file) {
     return out || file;
   } catch (e) { return file; }
 }
-const ERR = {too_large:'La foto es demasiado grande (máx. 20 MB).', unsupported_type:'Ese formato no se puede subir; prueba con JPG o PNG.',
-  quota_or_state:'No queda espacio para más fotos en esta página.', rate_limited:'Demasiadas subidas seguidas; espera un momento.',
-  not_granted:'No tienes permiso para subir fotos aquí.', quota_exceeded:'No queda espacio para más fotos en esta página.'};
-const errText = e => ERR[e && e.code] || 'No se pudo guardar la foto. Inténtalo de nuevo.';
+const ERR = {too_large:'The photo is too large (max. 20 MB).', unsupported_type:'That format can\'t be uploaded; try JPG or PNG.',
+  quota_or_state:'There\'s no room left for more photos on this page.', rate_limited:'Too many uploads in a row; wait a moment.',
+  not_granted:'You don\'t have permission to upload photos here.', quota_exceeded:'There\'s no room left for more photos on this page.'};
+const errText = e => ERR[e && e.code] || 'Could not save the photo. Please try again.';
 
 function write(key, items) {
   const prev = chain[key] || Promise.resolve();
@@ -215,25 +217,25 @@ function write(key, items) {
 }
 
 /* ================= photo dates =================
-   Every photo belongs to a day, the same for every viewer anywhere in the world (Japan time):
-   the event's day (calendar day, fixed mission date, or the day picked for the mission) wins;
-   otherwise the day the camera recorded in the file; otherwise the upload day in Japan. */
+   Every photo belongs to a day, the same for every viewer anywhere in the world (destination time, TRIP.tz):
+   the event's day (calendar day, fixed quest date, or the day picked for the quest) wins;
+   otherwise the day the camera recorded in the file; otherwise the upload day at the destination. */
 const TZ = TRIP.tz || 'UTC';
-const jstFmt = new Intl.DateTimeFormat('sv-SE', {timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false});
-const jstStamp = iso => { const d = iso ? new Date(iso) : new Date(); return isNaN(d) ? '' : jstFmt.format(d).replace(' ', 'T'); };   // 'YYYY-MM-DDTHH:MM:SS'
-const jstDay = iso => jstStamp(iso).slice(0, 10);
+const tzFmt = new Intl.DateTimeFormat('sv-SE', {timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false});
+const tzStamp = iso => { const d = iso ? new Date(iso) : new Date(); return isNaN(d) ? '' : tzFmt.format(d).replace(' ', 'T'); };   // 'YYYY-MM-DDTHH:MM:SS'
+const tzDay = iso => tzStamp(iso).slice(0, 10);
 const okDay = v => typeof v === 'string' && /^\d{4}-(1[0-2]|0[1-9])-(0[1-9]|[12]\d|3[01])$/.test(v);
 const ymd = v => { const [y, m, d] = v.split('-').map(Number); return new Date(y, m - 1, d); };
 const toYmd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-let eventDates = {};                             // mission id -> 'YYYY-MM-DD', shared doc eventos/fechas
+let eventDates = {};                             // quest id -> 'YYYY-MM-DD', shared doc eventos/fechas
 function evDay(key) {
   const m = /^dia-(\d{4})-(\d\d)-(\d\d)$/.exec(key);
   if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
   if (QI[key] && QI[key].date) return QI[key].date;
   return okDay(eventDates[key]) ? ymd(eventDates[key]) : null;
 }
-const photoDay = (key, it) => evDay(key) || (okDay(it.day) ? ymd(it.day) : (it.at ? ymd(jstDay(it.at)) : null));
-const photoTime = it => (typeof it.taken === 'string' ? it.taken : '') || jstStamp(it.at);
+const photoDay = (key, it) => evDay(key) || (okDay(it.day) ? ymd(it.day) : (it.at ? ymd(tzDay(it.at)) : null));
+const photoTime = it => (typeof it.taken === 'string' ? it.taken : '') || tzStamp(it.at);
 /* DateTimeOriginal from a JPEG's EXIF block (the resized upload loses it, so read the original file) */
 async function exifTaken(file) {
   try {
@@ -261,7 +263,7 @@ async function exifTaken(file) {
   return null;
 }
 
-/* day picker on missions without a fixed date */
+/* day picker on quests without a fixed date */
 const TRIP_DAYS = (window.__trip && window.__trip.DAYS) || [];
 function renderDates() {
   if (!db) return;
@@ -275,10 +277,10 @@ function renderDates() {
     if (set) {
       const w = document.createElement('span'); w.className = 'q-when'; w.dataset.dyn = '1';
       w.textContent = `${set.getDate()} ${(T.MO || [])[set.getMonth()] || ''}`;
-      pick.textContent = '✎'; pick.setAttribute('aria-label', 'Cambiar el día de esta misión');
+      pick.textContent = '✎'; pick.setAttribute('aria-label', 'Change the day of this quest');
       nm.prepend(w, pick);
     } else {
-      pick.textContent = '+ DÍA'; pick.setAttribute('aria-label', 'Elegir el día de esta misión');
+      pick.textContent = '+ DAY'; pick.setAttribute('aria-label', 'Pick the day of this quest');
       nm.prepend(pick);
     }
     pick.addEventListener('click', () => openPicker(id, nm));
@@ -287,8 +289,8 @@ function renderDates() {
 function openPicker(id, nm) {
   nm.querySelectorAll('[data-dyn]').forEach(x => x.remove());
   const sel = document.createElement('select'); sel.className = 'q-sel'; sel.dataset.dyn = '1';
-  sel.setAttribute('aria-label', '¿Qué día fue?');
-  sel.append(new Option('¿Qué día fue?', ''), ...TRIP_DAYS.map(d => new Option(`${(T.WD || [])[d.getDay()] || ''} ${d.getDate()} ${(T.MO || [])[d.getMonth()] || ''}`, toYmd(d))));
+  sel.setAttribute('aria-label', 'Which day was it?');
+  sel.append(new Option('Which day was it?', ''), ...TRIP_DAYS.map(d => new Option(`${(T.WD || [])[d.getDay()] || ''} ${d.getDate()} ${(T.MO || [])[d.getMonth()] || ''}`, toYmd(d))));
   sel.value = okDay(eventDates[id]) ? eventDates[id] : '';
   let done = false;
   const finish = async save => {
@@ -314,20 +316,20 @@ fileIn.addEventListener('change', async () => {
   const added = [];
   chain[key] = chain[key] || Promise.resolve();
   for (let i = 0; i < files.length; i++) {
-    say(key, files.length > 1 ? `Subiendo ${i + 1}/${files.length}…` : 'Subiendo…');
+    say(key, files.length > 1 ? `Uploading ${i + 1}/${files.length}…` : 'Uploading…');
     try {
       const taken = await exifTaken(files[i]);
       const blob = await shrink(files[i]);
       const r = await assets.upload(blob, blob.type ? undefined : {type: 'image/jpeg'});
-      const ev = evDay(key), day = ev ? toYmd(ev) : (taken && okDay(taken.slice(0, 10)) ? taken.slice(0, 10) : jstDay());
+      const ev = evDay(key), day = ev ? toYmd(ev) : (taken && okDay(taken.slice(0, 10)) ? taken.slice(0, 10) : tzDay());
       const it = {id: r.id, at: new Date().toISOString(), day};
       if (taken) it.taken = taken;
       if (me) it.by = me;
       added.push(it);
     } catch (e) { say(key, errText(e), true); if (!added.length) { delete chain[key]; renderKey(key); return; } break; }
   }
-  const next = [...(fotos[key] || []), ...added];
-  fotos[key] = next; if (!msgs[key] || !msgs[key].err) say(key, null); else renderKey(key);
+  const next = [...(photoLists[key] || []), ...added];
+  photoLists[key] = next; if (!msgs[key] || !msgs[key].err) say(key, null); else renderKey(key);
   delete chain[key];
   try { await write(key, next); } catch (e) { say(key, errText(e), true); }
 });
@@ -335,13 +337,12 @@ fileIn.addEventListener('change', async () => {
 
 /* ================= album carousel ================= */
 const T = window.__trip || {};
-const MOI = {ENE:0,FEB:1,MAR:2,ABR:3,MAY:4,JUN:5,JUL:6,AGO:7,SEP:8,OCT:9,NOV:10,DIC:11};
 const QI = {};                                   // quest id -> {order, date, color, sprite, name, tag}
 document.querySelectorAll('.quest').forEach((q, order) => {
   const id = q.querySelector('.q-check input')?.id; if (!id) return;
   const nm = q.querySelector('.q-name').cloneNode(true);
   const when = nm.querySelector('.q-when')?.textContent || '';
-  const tag = nm.querySelector('.q-tag')?.textContent || 'MISIÓN';
+  const tag = nm.querySelector('.q-tag')?.textContent || 'QUEST';
   nm.querySelectorAll('span').forEach(x => x.remove());
   const stage = q.closest('.stage');
   QI[id] = {order, tag, name: nm.textContent.trim(), sprite: q.querySelector('canvas.sprite'),
@@ -355,8 +356,8 @@ const chips = document.getElementById('al-chips'), empty = document.getElementBy
 
 function albumList() {
   const list = [];
-  Object.keys(fotos).forEach(key => {
-    const items = fotos[key] || [];
+  Object.keys(photoLists).forEach(key => {
+    const items = photoLists[key] || [];
     let kind, info = null, date = null;
     if (/^dia-\d{4}-\d\d-\d\d$/.test(key)) { kind = 'd'; date = ymd(key.slice(4)); }
     else if (QI[key]) { kind = 'm'; info = QI[key]; date = info.date; }
@@ -383,7 +384,7 @@ function card(e) {
   img.onerror = () => pic.classList.add('miss');
   f.dataset.id = e.it.id;
   pic.appendChild(img); pic.addEventListener('click', () => openLb(e.key, e.i, true));
-  if (validP(e.it.by)) { const by = document.createElement('span'); by.className = 'al-by'; by.style.setProperty('--pc', party[e.it.by].color); by.title = 'Subida por ' + pName(e.it.by); by.appendChild(avatar(e.it.by)); f.appendChild(by); }
+  if (validP(e.it.by)) { const by = document.createElement('span'); by.className = 'al-by'; by.style.setProperty('--pc', party[e.it.by].color); by.title = 'Uploaded by ' + pName(e.it.by); by.appendChild(avatar(e.it.by)); f.appendChild(by); }
   const cap = document.createElement('figcaption');
   const badge = document.createElement('span'); badge.className = 'al-badge'; badge.setAttribute('aria-hidden', 'true');
   const name = document.createElement('span'); name.className = 'al-name';
@@ -396,8 +397,9 @@ function card(e) {
     const b = document.createElement('b'); b.textContent = e.date.getDate();
     const sm = document.createElement('small'); sm.textContent = (T.MO || [])[e.date.getMonth()] || '';
     badge.append(b, sm);
-    name.textContent = e.kind === 'd' ? 'Día en ' + ((T.BN && T.BN[base]) || 'ruta') : 'Foto';
-    meta.textContent = `DÍA · ${fmt(e.date)}`;
+    const where = T.BN && T.BN[base];
+    name.textContent = e.kind === 'd' ? (!where ? 'Day on the road' : base === 'home' ? 'Day of ' + where : 'Day in ' + where) : 'Photo';
+    meta.textContent = `DAY · ${fmt(e.date)}`;
   }
   pic.setAttribute('aria-label', `${name.textContent}, ${fmt(e.date)}`);
   const note = document.createElement('p'); note.className = 'al-note';
@@ -426,7 +428,7 @@ function renderAlbum() {
   });
   track.replaceChildren(frag); track.scrollLeft = keep;
   empty.hidden = list.length > 0; track.hidden = !list.length;
-  count.innerHTML = list.length ? `<b>${list.length}</b> fotos · <b>${days.length}</b> ${days.length === 1 ? 'día' : 'días'}` : '';
+  count.innerHTML = list.length ? `<b>${list.length}</b> ${list.length === 1 ? 'photo' : 'photos'} · <b>${days.length}</b> ${days.length === 1 ? 'day' : 'days'}` : '';
   chips.replaceChildren(...days.map(x => {
     const c = document.createElement('button'); c.type = 'button'; c.className = 'al-chip'; c.dataset.day = x.k;
     c.style.setProperty('--c', (T.BC && T.BC[T.baseOf ? T.baseOf(x.d) : '']) || '#bdb7e0');
@@ -487,19 +489,19 @@ function renderNote(it) {
   editing = null; lbNote.hidden = false; lbNote.replaceChildren();
   const n = noteOf(it), o = ownerOf(it), list = document.createElement('div'); list.className = 'nlist';
   if (n) list.appendChild(noteLine(n.p, n.t, 16));
-  else { const none = document.createElement('p'); none.className = 'none'; none.textContent = 'Sin comentario todavía.'; list.appendChild(none); }
+  else { const none = document.createElement('p'); none.className = 'none'; none.textContent = 'No comment yet.'; list.appendChild(none); }
   const row = document.createElement('div'); row.className = 'row';
   const hint = document.createElement('span'); hint.className = 'cnt';
   row.appendChild(hint);
   if (!me && o) {
     hint.textContent = '';
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm alt'; b.textContent = 'ELEGIR JUGADOR';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm alt'; b.textContent = 'PICK PLAYER';
     b.addEventListener('click', async () => { if (await ensurePlayer()) showLb(); });
     row.appendChild(b);
   } else if (canEdit(it)) {
     hint.textContent = '';
     const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm alt';
-    b.textContent = n ? '✎ EDITAR' : '✎ COMENTAR';
+    b.textContent = n ? '✎ EDIT' : '✎ COMMENT';
     b.addEventListener('click', async () => { if (await ensurePlayer()) { if (canEdit(it)) openEditor(it); else showLb(); } });
     row.appendChild(b);
   } else {
@@ -510,13 +512,13 @@ function renderNote(it) {
 function openEditor(it) {
   editing = it.id; lbNote.replaceChildren();
   const ta = document.createElement('textarea'); ta.maxLength = NOTE_C; ta.rows = 3;
-  ta.placeholder = 'Tu comentario'; ta.value = clip((noteOf(it) || {}).t); ta.setAttribute('aria-label', 'Tu comentario de la foto');
+  ta.placeholder = 'Your comment'; ta.value = clip((noteOf(it) || {}).t); ta.setAttribute('aria-label', 'Your comment on the photo');
   ta.style.borderColor = party[me].color;
   const row = document.createElement('div'); row.className = 'row';
   const cnt = document.createElement('span'); cnt.className = 'cnt';
   const btns = document.createElement('span'); btns.style.cssText = 'display:flex;gap:8px';
-  const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'btn sm alt'; cancel.textContent = 'CANCELAR';
-  const save = document.createElement('button'); save.type = 'button'; save.className = 'btn sm'; save.textContent = 'GUARDAR';
+  const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'btn sm alt'; cancel.textContent = 'CANCEL';
+  const save = document.createElement('button'); save.type = 'button'; save.className = 'btn sm'; save.textContent = 'SAVE';
   const err = document.createElement('p'); err.className = 'err'; err.hidden = true;
   let lastOk = ta.value;
   const upd = e => {
@@ -525,14 +527,14 @@ function openEditor(it) {
       ta.value = e && e.inputType === 'insertFromPaste' ? (ta.value.match(new RegExp('^(\\s*\\S+){' + NOTE_W + '}')) || [lastOk])[0] : lastOk;
     }
     lastOk = ta.value;
-    const n = words(ta.value); cnt.textContent = n >= NOTE_W ? 'LÍMITE ALCANZADO' : ''; cnt.classList.toggle('full', n >= NOTE_W);
+    const n = words(ta.value); cnt.textContent = n >= NOTE_W ? 'LIMIT REACHED' : ''; cnt.classList.toggle('full', n >= NOTE_W);
   };
   ta.addEventListener('input', upd);
   ta.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save.click(); } if (e.key === 'Escape') { e.preventDefault(); cancel.click(); } });
-  cancel.addEventListener('click', () => { editing = null; const now = (fotos[cur.key] || []).find(x => x.id === it.id) || it; renderNote(now); });
+  cancel.addEventListener('click', () => { editing = null; const now = (photoLists[cur.key] || []).find(x => x.id === it.id) || it; renderNote(now); });
   save.addEventListener('click', async () => {
     const key = cur.key, note = clip(ta.value);
-    const next = (fotos[key] || []).map(x => {
+    const next = (photoLists[key] || []).map(x => {
       if (x.id !== it.id) return x;
       if (!canEdit(x)) return x;
       const y = {...x};
@@ -542,12 +544,12 @@ function openEditor(it) {
     });
     save.disabled = cancel.disabled = true; save.textContent = '…';
     try {
-      await write(key, next); fotos[key] = next; editing = null;
+      await write(key, next); photoLists[key] = next; editing = null;
       renderAll(); showLb();
     } catch (e) {
-      save.disabled = cancel.disabled = false; save.textContent = 'GUARDAR';
+      save.disabled = cancel.disabled = false; save.textContent = 'SAVE';
       err.hidden = false;
-      err.textContent = e && e.code === 'invalid_argument' ? 'No tienes permiso para comentar en esta página.' : 'No se pudo guardar. Inténtalo de nuevo.';
+      err.textContent = e && e.code === 'invalid_argument' ? 'You don\'t have permission to comment on this page.' : 'Could not save. Please try again.';
     }
   });
   btns.append(cancel, save); row.append(cnt, btns);
@@ -559,30 +561,30 @@ const lb = document.getElementById('lb'), lbImg = document.getElementById('lb-im
 const lbDel = document.getElementById('lb-del'), lbPrev = document.getElementById('lb-prev'), lbNext = document.getElementById('lb-next');
 let cur = null, armed = false;
 function showLb() {
-  const items = fotos[cur.key] || [];
+  const items = photoLists[cur.key] || [];
   if (!items.length) { lb.close(); return; }
   cur.i = Math.max(0, Math.min(cur.i, items.length - 1));
   const it = items[cur.i];
   lbImg.src = urlOf(it.id);
-  const pd = photoDay(cur.key, it), when = pd ? pd.toLocaleDateString('es', {day: 'numeric', month: 'short'}) : '';
+  const pd = photoDay(cur.key, it), when = pd ? pd.toLocaleDateString('en', {day: 'numeric', month: 'short'}) : '';
   /* opened from the album: the counter and ◀ ▶ run through the whole album, crossing days and attractions */
   const L = cur.album ? albumList() : null, pos = L ? L.findIndex(e => e.it.id === it.id) : -1;
   if (L && pos >= 0) {
     const e = L[pos], lab = document.createElement('b');
     lab.style.cssText = 'font-weight:400;color:var(--paper)';
-    lab.textContent = (e.kind === 'm' ? e.info.name : 'Día ' + fmt(e.date)) + ' · ';
+    lab.textContent = (e.kind === 'm' ? e.info.name : 'Day ' + fmt(e.date)) + ' · ';
     lbCap.replaceChildren(lab, `${pos + 1}/${L.length} · `);
   } else lbCap.replaceChildren(`${cur.i + 1}/${items.length} · `);
-  if (validP(it.by)) { lbCap.append(avatar(it.by, 16), ' '); const n = document.createElement('span'); n.style.color = party[it.by].color; n.textContent = pName(it.by); lbCap.append('subida por ', n, when ? ' · ' + when : ''); }
+  if (validP(it.by)) { lbCap.append(avatar(it.by, 16), ' '); const n = document.createElement('span'); n.style.color = party[it.by].color; n.textContent = pName(it.by); lbCap.append('uploaded by ', n, when ? ' · ' + when : ''); }
   else lbCap.append(when || '');
   lbPrev.hidden = lbNext.hidden = (L && pos >= 0 ? L.length : items.length) < 2;
-  lbDel.hidden = !assets || !canEdit(it); armed = false; lbDel.textContent = 'BORRAR';
+  lbDel.hidden = !assets || !canEdit(it); armed = false; lbDel.textContent = 'DELETE';
   if (editing && editing !== it.id) editing = null;
   renderNote(it);
 }
 function openLb(key, i, album) { cur = {key, i, album: !!album}; editing = null; showLb(); if (!lb.open) lb.showModal(); }
 function step(dir) {
-  const items = fotos[cur.key] || [];
+  const items = photoLists[cur.key] || [];
   if (cur.album) {
     const L = albumList(), id = items[cur.i] && items[cur.i].id, pos = L.findIndex(e => e.it.id === id);
     if (L.length && pos >= 0) { const e = L[(pos + dir + L.length) % L.length]; cur.key = e.key; cur.i = e.i; showLb(); return; }
@@ -605,19 +607,19 @@ lb.addEventListener('click', e => { if (e.target === lb) lb.close(); });
 lb.addEventListener('close', () => {
   editing = null;
   if (cur && cur.album) {
-    const it = (fotos[cur.key] || [])[cur.i], c = it && track.querySelector(`.al-card[data-id="${it.id}"]`);
+    const it = (photoLists[cur.key] || [])[cur.i], c = it && track.querySelector(`.al-card[data-id="${it.id}"]`);
     if (c) track.scrollTo({left: c.offsetLeft - track.offsetLeft - 6});
   }
 });
 lb.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') lbPrev.click(); if (e.key === 'ArrowRight') lbNext.click(); });
 lbDel.addEventListener('click', async () => {
-  if (!armed) { armed = true; lbDel.textContent = '¿SEGURO?'; return; }
-  const key = cur.key, items = fotos[key] || [], gone = items[cur.i]; if (!gone || !canEdit(gone)) return;
+  if (!armed) { armed = true; lbDel.textContent = 'SURE?'; return; }
+  const key = cur.key, items = photoLists[key] || [], gone = items[cur.i]; if (!gone || !canEdit(gone)) return;
   let nb = null;
   if (cur.album) { const L = albumList(), pos = L.findIndex(e => e.it.id === gone.id); nb = L[pos + 1] || L[pos - 1] || null; if (nb && nb.it.id === gone.id) nb = null; }
   const next = items.filter(x => x !== gone);
-  fotos[key] = next; renderAll();
-  if (nb) { cur.key = nb.key; cur.i = Math.max(0, (fotos[nb.key] || []).findIndex(x => x.id === nb.it.id)); }
+  photoLists[key] = next; renderAll();
+  if (nb) { cur.key = nb.key; cur.i = Math.max(0, (photoLists[nb.key] || []).findIndex(x => x.id === nb.it.id)); }
   if (cur.album && !nb) lb.close(); else showLb();
   try { await write(key, next); await assets.delete(gone.id).catch(() => {}); }
   catch (e) { say(key, errText(e), true); }
@@ -641,8 +643,8 @@ lbDel.addEventListener('click', async () => {
     eventDates = next; renderAll(); if (lb.open && cur) showLb();
   }, () => {});
   db.collection('fotos').onSnapshot(snap => {
-    snap.docs.forEach(d => { if (!chain[d.id]) { const v = d.data(); fotos[d.id] = Array.isArray(v && v.items) ? v.items.filter(x => x && typeof x.id === 'string' && /^[0-9a-f]{32}$/.test(x.id)) : []; } });
-    snap.docChanges().forEach(c => { if (c.type === 'removed' && !chain[c.doc.id]) delete fotos[c.doc.id]; });
+    snap.docs.forEach(d => { if (!chain[d.id]) { const v = d.data(); photoLists[d.id] = Array.isArray(v && v.items) ? v.items.filter(x => x && typeof x.id === 'string' && /^[0-9a-f]{32}$/.test(x.id)) : []; } });
+    snap.docChanges().forEach(c => { if (c.type === 'removed' && !chain[c.doc.id]) delete photoLists[c.doc.id]; });
     renderAll();
     if (lb.open && cur) showLb();
   }, () => {});

@@ -35,8 +35,8 @@ if (!TRIP.tz) err('tz is missing: it decides which day each photo belongs to');
 /* map languages + hero theme (read from the engine so the lists never drift) */
 const uiBlock = block('const UI = {');
 const UI_LANGS = new Set([...uiBlock.matchAll(/^\s{2}([a-z]{2,3}): \{/gm)].map(m => m[1]));
-const langs = TRIP.langs == null ? ['es'] : TRIP.langs;
-if (!Array.isArray(langs) || !langs.length) err('langs must be a list of language codes, e.g. [\'es\', \'en\']');
+const langs = TRIP.langs == null ? ['en'] : TRIP.langs;
+if (!Array.isArray(langs) || !langs.length) err('langs must be a list of language codes, e.g. [\'en\', \'es\']');
 else langs.forEach(l => {
   if (typeof l !== 'string' || !/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(l)) err(`langs: "${l}" is not a language code like 'it' or 'pt-BR'`);
   else if (!UI_LANGS.has(l.split('-')[0]) && !(TRIP.ui || {})[l]) warn(`langs: "${l}" has no built-in map texts; add ui.${l} in the trip or they show in English`);

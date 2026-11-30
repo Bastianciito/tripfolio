@@ -1,97 +1,99 @@
 # Tripfolio
 
-Un diario de viaje con estética de JRPG pixel, pensado para publicarse como **artifact de Claude** y compartirse con quienes viajan contigo.
+A pixel-art JRPG travel journal, built to be published as a **Claude artifact** and shared with the people you travel with.
 
-- **Portada** animada con cuenta regresiva y cifras del viaje.
-- **Mapa** pixelado con la ruta animada, nombres tocables con burbujas y selector de idioma (los que elijas: ES · EN · IT · 日本語…).
-- **Calendario** con dónde se duerme cada noche, días de traslado y días de tour.
-- **Etapas** desplegables con sus lugares: descripción, casilla de completado y fotos.
-- **Fotos** por lugar o por día, que se ven como una pila de fotos impresas, con un visor y comentarios.
-- **Álbum** en carrusel, ordenado por día y por lugar. Cada foto queda en el día de su evento, igual para quien la mire desde cualquier país.
-- **Jugadores**: cada persona elige su avatar en su móvil, y sus fotos y comentarios lo llevan.
+- Animated **title screen** with a countdown and trip stats.
+- Pixel **map** with an animated route, tappable place names with bubbles, and a language switch (any you choose: EN · ES · IT · 日本語…).
+- **Calendar** showing where you sleep each night, travel days and tour days.
+- Collapsible **stages** with their places: description, done checkbox and photos.
+- **Photos** per place or per day, shown as a stack of printed photos, with a viewer and comments.
+- **Album** carousel, sorted by day and by place. Each photo stays on the day of its event, the same for anyone viewing from any country.
+- **Players**: each person picks their avatar on their phone, and their photos and comments carry it.
 
-El ejemplo incluido es un viaje a Japón de octubre-noviembre de 2026.
+The bundled example is a trip to Japan in October–November 2026.
 
-## Cómo está hecho
+## How it's built
 
 ```
-index.html            esqueleto de la página (sin contenido del viaje)
-trip.js               ← EL VIAJE: todo lo que cambia de un viaje a otro
-css/quest.css         estilos (colores en variables de :root)
-js/engine.js          arma la página desde trip.js: portada, mapa, calendario, etapas
-js/photos.js          fotos, jugadores, álbum, comentarios y visor (usa la base de datos de Claude)
-js/nav.js             barra de accesos rápidos
-examples/             otros viajes de ejemplo (Patagonia, 2 jugadores)
-scripts/check-trip.js validador de trip.js
-scripts/trip-status.js estado del viaje al abrir Claude Code (hook de inicio)
-.claude/skills/        entrevista para crear un viaje (/nuevo-viaje)
+index.html             page skeleton (no trip content)
+trip.js                ← THE TRIP: everything that changes from one trip to another
+css/quest.css          styles (colours as variables on :root)
+js/engine.js           builds the page from trip.js: title screen, map, calendar, stages
+js/photos.js           photos, players, album, comments and viewer (uses Claude's database)
+js/nav.js              quick-access bar
+examples/              other example trips (Patagonia, 2 players)
+scripts/check-trip.js  trip.js validator
+scripts/trip-status.js trip status when Claude Code opens (session start hook)
+.claude/skills/        interview to create a trip (/new-trip)
 ```
 
-El motor no nombra ningún lugar: todo sale de `trip.js`. Para un viaje nuevo solo se cambia ese archivo.
+The engine never names a place: everything comes from `trip.js`. For a new trip, only that file changes.
 
-## Empezar un viaje nuevo con Claude Code
+## Start a new trip with Claude Code
 
-Necesitas:
-- **Claude Code con sesión iniciada en tu cuenta de claude.ai** (`/login`): los artifacts se publican en tu cuenta. Con una clave de API no se pueden publicar.
-- **Node.js** para el validador. Python 3 solo si quieres verlo en tu computador.
+You need:
+- **Claude Code signed in to your claude.ai account** (`/login`): artifacts are published to your account. They can't be published with an API key.
+- **Node.js** for the validator. Python 3 only if you want to preview it on your computer.
 
-Pasos:
-1. Clona el repositorio, entra a la carpeta y ejecuta `claude`. Acepta confiar en la carpeta: así corre el aviso de inicio.
-2. Escribe *"hola"* o `/nuevo-viaje`. Como `trip.js` todavía es el ejemplo (`demo: true`), Claude te hace unas preguntas: destino, fechas, quiénes viajan, bases y noches, lugares imprescindibles y tours reservados. Si ya tienes todo, dilo de una: *"Perú del 3 al 20 de marzo: Lima 3 noches, Cusco 5, Valle Sagrado 2, Arequipa 3. Somos dos."*
-3. Te muestra un resumen y, cuando confirmas, reescribe `trip.js`, lo valida, lo publica como artifact nuevo y te da el enlace. El enlace queda guardado en `.tripfolio.local.json` (fuera de git) para las próximas sesiones.
-4. Durante el viaje: *"añade este lugar"*, *"el tour pasó al jueves"*, *"hoy fuimos a…"*. Claude actualiza el mismo artifact.
+Steps:
+1. Clone the repository, open the folder and run `claude`. Accept trusting the folder so the start-up notice runs.
+2. Type *"hi"* or `/new-trip`. Since `trip.js` is still the example (`demo: true`), Claude asks you a few questions: destination, dates, who's travelling, bases and nights, must-see places and booked tours. If you already have it all, say it in one go: *"Peru from March 3 to 20: Lima 3 nights, Cusco 5, Sacred Valley 2, Arequipa 3. There are two of us."*
+3. It shows you a summary and, once you confirm, rewrites `trip.js`, validates it, publishes it as a new artifact and gives you the link. The link is saved in `.tripfolio.local.json` (outside git) for future sessions.
+4. During the trip: *"add this place"*, *"the tour moved to Thursday"*, *"today we went to…"*. Claude updates the same artifact.
 
-El ejemplo de Japón se copia a `examples/japon.trip.js` antes de reemplazarlo.
+The Japan example is copied to `examples/japan.trip.js` before it's replaced.
 
-El archivo `CLAUDE.md` le explica a Claude cómo trabajar en este repo.
+`CLAUDE.md` explains to Claude how to work in this repo.
 
-## Editar a mano
+## Edit by hand
 
-Todo está comentado en `trip.js`. Lo esencial:
+Everything is commented in `trip.js`. The essentials:
 
-| Qué | Dónde |
+| What | Where |
 |---|---|
-| Fechas y zona horaria | `start`, `end`, `tz` |
-| Título y portada | `title`, `hero` (`theme`: `mountain`, `beach`, `city`, `japan-autumn` o `night`) |
-| Idiomas del mapa | `langs`, `nativeLang`, `ui` |
-| Jugadores | `party` (1 a 6, con avatar de 10×10 en letras) |
-| Ciudades base y noches | `stages[].nights` → colorea el calendario |
-| Lugares | `stages[].quests` (con `date` fija o elegida en la página con **+ DÍA**) |
-| Mapa | `map`: recuadro, polígonos de costa, `waypoints`, `legs` (ruta), `spots` (etiquetas) |
-| Calendario | `calendar.notes` (traslados) y `calendar.plans` (qué se hace ese día) |
+| Dates and time zone | `start`, `end`, `tz` |
+| Title and title screen | `title`, `hero` (`theme`: `mountain`, `beach`, `city`, `japan-autumn` or `night`) |
+| Map languages | `langs`, `nativeLang`, `ui` |
+| Players | `party` (1 to 6, with a 10×10 avatar drawn in letters) |
+| Base cities and nights | `stages[].nights` → colours the calendar |
+| Places | `stages[].quests` (with a fixed `date`, or picked on the page with **+ DAY**) |
+| Map | `map`: bounding box, coastline polygons, `waypoints`, `legs` (route), `spots` (labels) |
+| Calendar | `calendar.notes` (travel days) and `calendar.plans` (what happens that day) |
 
-Antes de publicar:
+Before publishing:
 
 ```bash
-node scripts/check-trip.js            # valida trip.js
+node scripts/check-trip.js            # validates trip.js
 node scripts/check-trip.js examples/patagonia.trip.js
 ```
 
-## Verlo en tu computador
+## Preview it on your computer
 
-Abre `index.html` en el navegador, o sirve la carpeta:
+Open `index.html` in the browser, or serve the folder:
 
 ```bash
-python3 -m http.server 8000           # y abre http://localhost:8000
+python3 -m http.server 8000           # then open http://localhost:8000
 ```
 
-Fuera de Claude se ve todo menos lo que necesita la base de datos: fotos, álbum, jugadores y comentarios se ocultan solos. Las casillas de completado se guardan en el navegador.
+Outside Claude everything shows except what needs the database: photos, album, players and comments hide themselves. The done checkboxes are saved in the browser.
 
-## Publicarlo como artifact
+## Publish it as an artifact
 
-Desde Claude (Claude Code o la app), pide: *"Publica esta carpeta como artifact"*. Se publica `index.html` con estos archivos al lado: `trip.js`, `css/quest.css`, `js/nav.js`, `js/engine.js` y `js/photos.js`. Además, la página necesita las capacidades **db** (datos compartidos) y **assets** (fotos).
+From Claude (Claude Code or the app), ask: *"Publish this folder as an artifact"*. `index.html` is published with these files next to it: `trip.js`, `css/quest.css`, `js/nav.js`, `js/engine.js` and `js/photos.js`. The page also needs the **db** (shared data) and **assets** (photos) capabilities.
 
-Los datos de cada artifact son suyos. Si publicas un viaje nuevo como un artifact nuevo, empieza vacío. Se guardan en:
+Each artifact owns its data. If you publish a new trip as a new artifact, it starts empty. Data is stored in:
 
-- `fotos/<id del lugar o dia-AAAA-MM-DD>`: lista de fotos (id del archivo, fecha, autor, comentario).
-- `perfiles/party`: nombres de los jugadores.
-- `eventos/fechas`: el día elegido para cada lugar sin fecha fija.
+- `fotos/<place id or dia-YYYY-MM-DD>`: list of photos (file id, date, author, comment).
+- `perfiles/party`: player names.
+- `eventos/fechas`: the day picked for each place without a fixed date.
 
-> No cambies los `id` de etapas o lugares cuando ya haya fotos: son la llave con la que se guardan.
+These storage keys keep their original (Spanish) names so trips published before the translation keep their photos.
 
-## Personalizar
+> Don't change stage or place `id`s once there are photos: they're the key the photos are stored under.
 
-- **Sprites**: biblioteca de dibujos de 16×16 en `js/engine.js`. Puedes añadir los tuyos o variantes de color desde `trip.js` (`sprites`, `spriteVariants`).
-- **Colores**: variables al inicio de `css/quest.css`.
-- **Escena de portada** (`hero.theme`): `mountain` (cumbres nevadas, lago, pinos), `beach` (atardecer, palmera, velero), `city` (skyline nocturno con tren), `japan-autumn` (Fuji, pagoda, momiji, shinkansen) o `night` (genérica). Para un tema nuevo, añade una función en `js/engine.js` y regístrala en `THEMES`.
-- **Idiomas**: la interfaz está en español. El mapa cambia entre los idiomas de `langs` (cualquier código; es, en, pt, fr, it, de, ja, ko y zh traen sus textos, y para otro se escriben en `ui`). Cada texto del mapa en `trip.js` acepta `{es, en, …}`. Con `nativeLang` los nombres en la escritura local del destino salen en color en las burbujas.
+## Customise
+
+- **Sprites**: library of 16×16 drawings in `js/engine.js`. You can add your own, or colour variants, from `trip.js` (`sprites`, `spriteVariants`).
+- **Colours**: variables at the top of `css/quest.css`.
+- **Title-screen scene** (`hero.theme`): `mountain` (snowy peaks, lake, pines), `beach` (sunset, palm tree, sailboat), `city` (night skyline with a train), `japan-autumn` (Fuji, pagoda, momiji, shinkansen) or `night` (generic). For a new theme, add a function in `js/engine.js` and register it in `THEMES`.
+- **Languages**: the interface is in English. The map switches between the languages in `langs` (any code; en, es, pt, fr, it, de, ja, ko and zh ship with their texts, and for any other you write them in `ui`). Every map text in `trip.js` accepts `{en, es, …}`. With `nativeLang`, names in the destination's own script show in colour in the bubbles.

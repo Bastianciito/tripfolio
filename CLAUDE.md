@@ -1,40 +1,40 @@
-# Tripfolio · guía para Claude
+# Tripfolio · guide for Claude
 
-Diario de viaje pixel (JRPG) que se publica como artifact de Claude. El usuario suele pedir "crea mi viaje a X", "añade este lugar", "hoy fuimos a Y" o "cambia las fechas". Responde en el idioma del usuario.
+A pixel (JRPG) travel journal published as a Claude artifact. The user usually asks "create my trip to X", "add this place", "today we went to Y" or "change the dates". Reply in the user's language.
 
-## Al empezar una sesión
+## At the start of a session
 
-El hook de inicio (`scripts/trip-status.js`) deja en tu contexto el estado del viaje. Si no lo ves, ejecútalo tú.
+The start-up hook (`scripts/trip-status.js`) puts the trip status in your context. If you don't see it, run it yourself.
 
-- **Sin viaje propio** (`trip.js` no existe o tiene `demo: true`): en tu primera respuesta, aunque solo digan "hola", da la bienvenida y ofrece crear su viaje con la skill `nuevo-viaje` (o ver el ejemplo). No esperes a que sepan qué pedir.
-- **Con viaje propio**: modo diario. Atiende cambios ("añade este lugar", "hoy fuimos a Y") y vuelve a publicar en el mismo `url`.
+- **No trip of their own** (`trip.js` doesn't exist or has `demo: true`): in your first reply, even if they only say "hi", welcome them and offer to create their trip with the `new-trip` skill (or to show the example). Don't wait for them to know what to ask.
+- **Their own trip**: journal mode. Handle changes ("add this place", "today we went to Y") and republish to the same `url`.
 
-## Regla principal
+## Main rule
 
-**Todo lo que es del viaje va en `trip.js`.** El motor (`js/engine.js`, `js/photos.js`, `js/nav.js`, `css/quest.css`, `index.html`) no nombra lugares, fechas ni personas. Si un cambio necesita tocar el motor, que sirva a cualquier viaje y se configure desde `trip.js`.
+**Everything that belongs to the trip goes in `trip.js`.** The engine (`js/engine.js`, `js/photos.js`, `js/nav.js`, `css/quest.css`, `index.html`) never names places, dates or people. If a change needs to touch the engine, it must work for any trip and be configured from `trip.js`.
 
-## Crear o cambiar un viaje
+## Create or change a trip
 
-1. Lee `trip.js` completo: cada sección está comentada con su formato.
-2. Fechas `AAAA-MM-DD`; `tz` es una zona IANA del destino (decide el día de cada foto para todos los que miran).
-3. `stages[].nights = [primera noche, día de salida)`: las noches no se solapan y van dentro de `start → end`. La noche de `end` es el vuelo de vuelta.
-4. Lugares (`quests`): `id` único en todo el viaje, `sprite` de la biblioteca (lista al inicio de `trip.js`), `date` solo si es fija, y `tour: true` para tours reservados. Escribe `names: {es, en, ja}` para las burbujas del mapa.
-5. Antes de escribir descripciones, horarios, precios o trayectos, verifícalos en la web: son datos que la gente usa en el viaje.
-6. Mapa:
-   - `west/east/north` encuadran la región. `cosLat` ≈ coseno de la latitud media. `width` × `height` es la resolución en píxeles (~160 de ancho; el alto según la proporción de la región).
-   - `land`: polígonos de costa `[[lon, lat], …]`. Basta un trazado simplificado de 20 a 120 puntos por masa de tierra, pero que la forma se reconozca.
-   - `waypoints` + `legs` dibujan la ruta. Un tramo `fly: true` tiene exactamente 2 puntos y una curva por `via`.
-   - `spots`: etiquetas tocables de lugares (las bases ya tienen la suya en `stages[].map`). `stars`: puntos sin etiqueta.
-7. Valida siempre: `node scripts/check-trip.js` (código de salida 1 = error). Revisa también los avisos.
-8. Revisa cómo se ve: `python3 -m http.server 8000` y una captura a 390 px de ancho (móvil). Comprueba que las etiquetas del mapa no se salgan del recuadro.
+1. Read all of `trip.js`: each section is commented with its format.
+2. Dates are `YYYY-MM-DD`; `tz` is an IANA zone of the destination (it decides each photo's day for everyone viewing).
+3. `stages[].nights = [first night, departure day)`: nights don't overlap and fall within `start → end`. The night of `end` is the flight home.
+4. Places (`quests`): `id` unique across the whole trip, `sprite` from the library (listed at the top of `trip.js`), `date` only if it's fixed, and `tour: true` for booked tours. Write `names: {en, es, ja}` for the map bubbles.
+5. Before writing descriptions, opening hours, prices or routes, verify them on the web: people rely on this data during the trip.
+6. Map:
+   - `west/east/north` frame the region. `cosLat` ≈ cosine of the mean latitude. `width` × `height` is the resolution in pixels (~160 wide; the height follows the region's proportions).
+   - `land`: coastline polygons `[[lon, lat], …]`. A simplified outline of 20 to 120 points per landmass is enough, as long as the shape is recognisable.
+   - `waypoints` + `legs` draw the route. A `fly: true` leg has exactly 2 points and curves through `via`.
+   - `spots`: tappable place labels (bases already have their own in `stages[].map`). `stars`: unlabelled points.
+7. Always validate: `node scripts/check-trip.js` (exit code 1 = error). Review the warnings too.
+8. Check how it looks: `python3 -m http.server 8000` and a screenshot at 390 px wide (mobile). Make sure the map labels don't spill out of the frame.
 
-## No romper datos guardados
+## Don't break saved data
 
-Las fotos y fechas viven en la base de datos del artifact, con los ids como llave: `fotos/<quest id>`, `fotos/dia-AAAA-MM-DD`, `perfiles/party` y `eventos/fechas`. **No renombres ni borres el `id` de una etapa o de un lugar que ya tenga fotos.** Si hay que sacar un lugar, revisa antes con la herramienta de datos del artifact si tiene fotos y avisa al usuario.
+Photos and dates live in the artifact's database, keyed by ids: `fotos/<quest id>`, `fotos/dia-YYYY-MM-DD`, `perfiles/party` and `eventos/fechas`. These key names stay in Spanish on purpose so already-published trips keep their data; don't rename them. **Don't rename or delete the `id` of a stage or place that already has photos.** If a place has to go, first check with the artifact data tool whether it has photos and tell the user.
 
-## Publicar
+## Publish
 
-Con la herramienta Artifact, publica `index.html` con estos archivos:
+With the Artifact tool, publish `index.html` with these files:
 
 ```
 files: {"trip.js": "trip.js", "css/quest.css": "css/quest.css", "js/nav.js": "js/nav.js",
@@ -42,14 +42,15 @@ files: {"trip.js": "trip.js", "css/quest.css": "css/quest.css", "js/nav.js": "js
 capabilities: {"db": {}, "assets": {}}
 ```
 
-- Viaje nuevo = artifact nuevo (sin `url`): empieza con la base de datos vacía.
-- Para actualizar un viaje ya publicado, pasa su `url` y, antes, lee la versión publicada.
-- El `url` de cada clon se guarda en `.tripfolio.local.json` (`{"url", "tripId", "publishedAt"}`, fuera de git). Después de publicar, actualízalo. Si falta, busca el artifact con `Artifact list` o pregúntale al usuario antes de crear uno nuevo.
-- La página es privada hasta que el dueño la comparte. Para subir fotos hace falta acceso de editor; para nombres y comentarios, de colaborador.
+- New trip = new artifact (no `url`): it starts with an empty database.
+- To update an already-published trip, pass its `url` and read the published version first.
+- Each clone's `url` is saved in `.tripfolio.local.json` (`{"url", "tripId", "publishedAt"}`, outside git). Update it after publishing. If it's missing, look for the artifact with `Artifact list` or ask the user before creating a new one.
+- The page is private until the owner shares it. Uploading photos needs editor access; names and comments need collaborator access.
 
-## Estilo
+## Style
 
-- Estética pixel: bordes duros, sombras planas, sin degradados suaves ni esquinas redondeadas grandes. Los sprites son de 16×16 con la paleta de `js/engine.js`.
-- Debe verse bien en móvil (390 px, sin desplazamiento lateral, botones de 44 px).
-- Los textos que vienen de `trip.js` o de la base de datos se insertan con `textContent`, nunca como HTML.
-- Sin librerías externas. Solo las fuentes de Google ya enlazadas.
+- Pixel look: hard edges, flat shadows, no soft gradients or large rounded corners. Sprites are 16×16 using the palette in `js/engine.js`.
+- It must look good on mobile (390 px, no horizontal scroll, 44 px buttons).
+- Text that comes from `trip.js` or the database is inserted with `textContent`, never as HTML.
+- No external libraries. Only the Google Fonts already linked.
+- Code, comments and docs in this repo are in English.

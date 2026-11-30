@@ -8,18 +8,18 @@
 const TRIP = window.TRIP;
 const app = document.getElementById('app');
 const fail = msg => { app.replaceChildren(); const w = document.createElement('div'); w.className = 'win'; w.style.marginTop = '20px'; const p = document.createElement('p'); p.textContent = msg; w.appendChild(p); app.appendChild(w); };
-if (!TRIP || !Array.isArray(TRIP.stages)) { fail('No se encontró la configuración del viaje (trip.js).'); return; }
+if (!TRIP || !Array.isArray(TRIP.stages)) { fail('Trip configuration not found (trip.js).'); return; }
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const tx = v => v == null ? '' : typeof v === 'string' ? v : (v.es ?? Object.values(v)[0] ?? '');
-const MO = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'], WD = ['DOM','LUN','MAR','MIÉ','JUE','VIE','SÁB'];
+const tx = v => v == null ? '' : typeof v === 'string' ? v : (v.en ?? Object.values(v)[0] ?? '');
+const MO = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'], WD = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
 const ymd = v => { const [y, m, d] = String(v).split('-').map(Number); return new Date(y, m - 1, d); };
 const toYmd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const badgeOf = v => { const d = ymd(v); return `${d.getDate()} ${MO[d.getMonth()]}`; };
 const START = ymd(TRIP.start), END = ymd(TRIP.end);
 const NDAYS = Math.round((END - START) / 864e5) + 1;
-if (!(NDAYS > 0)) { fail('Revisa start y end en trip.js: el viaje no tiene días.'); return; }
+if (!(NDAYS > 0)) { fail('Check start and end in trip.js: the trip has no days.'); return; }
 const DAYS = Array.from({length: NDAYS}, (_, i) => new Date(START.getFullYear(), START.getMonth(), START.getDate() + i));
 const KEYP = TRIP.id || 'quest';
 const STAGES = TRIP.stages;
@@ -67,7 +67,7 @@ const spriteCv = (name, cls = 'sprite') => { const c = el('canvas', cls); c.data
         const li = el('li', 'quest'); if (q.date) li.dataset.date = q.date;
         const body = el('div'), nm = el('p', 'q-name');
         if (q.date) nm.appendChild(el('span', 'q-when', badgeOf(q.date)));
-        nm.appendChild(el('span', 'q-tag' + (q.tour ? '' : ' side'), q.tour ? 'TOUR' : 'MISIÓN'));
+        nm.appendChild(el('span', 'q-tag' + (q.tour ? '' : ' side'), q.tour ? 'TOUR' : 'QUEST'));
         nm.append(q.jp ? `${q.jp} · ${q.name}` : q.name);
         body.appendChild(nm);
         if (q.desc) body.appendChild(el('p', 'q-desc', q.desc));
@@ -190,7 +190,7 @@ document.querySelectorAll('canvas.sprite').forEach(cv => {
   const [base, over] = VARIANT[name] || [name, null];
   cv.width = 16; cv.height = 16;
   const ctx = cv.getContext('2d');
-  if (!SPR[base]) { console.warn('[trip.js] sprite desconocido:', name); return; }
+  if (!SPR[base]) { console.warn('[trip.js] unknown sprite:', name); return; }
   paint(ctx, SPR[base], 0, 0, over);
   if (base === 'onsen') animated.push({ctx, over});
 });
@@ -509,7 +509,7 @@ const MOUNTAINS = M.mountains || [];
 const FUJI_S = ["...ww...","..wwww..",".wSwwSw.","SSSSSSSS"];
 
 const BASES = {};
-STAGES.forEach(s => { if (s.map && s.map.at) BASES[s.id] = {at: s.map.at, c: s.color, pos: s.map.pos || 't', label: s.map.label || {es: s.name}}; });
+STAGES.forEach(s => { if (s.map && s.map.at) BASES[s.id] = {at: s.map.at, c: s.color, pos: s.map.pos || 't', label: s.map.label || {en: s.name}}; });
 const SPOTS_CFG = M.spots || [];
 const STARS = [...SPOTS_CFG.filter(sp => !sp.mountain).map(sp => sp.at), ...(M.stars || [])];
 const labels = document.getElementById('labels');
@@ -528,8 +528,8 @@ Object.entries(BASES).forEach(([k, b]) => addLabel(k, tx(b.label), b.at, b.pos, 
 SPOTS_CFG.forEach(sp => addLabel(sp.key, tx(sp.label), sp.at, sp.pos || 't', sp.mountain ? '#f6eedb' : null, !sp.mountain));
 
 const WP = M.waypoints || {};
-const LEGS = (M.legs || []).filter(L => L.path && L.path.every(k => WP[k] || warn('waypoint desconocido:', k)));
-if (!LEGS.length) LEGS.push({path: [], pts: [[MW / 2, MH / 2]], when: '', jp: '', say: {es: ''}});
+const LEGS = (M.legs || []).filter(L => L.path && L.path.every(k => WP[k] || warn('unknown waypoint:', k)));
+if (!LEGS.length) LEGS.push({path: [], pts: [[MW / 2, MH / 2]], when: '', jp: '', say: {en: ''}});
 // polyline in map pixels for each leg
 LEGS.forEach(L => {
   let pts = L.pts || L.path.map(k => P(...WP[k]));
@@ -557,7 +557,7 @@ function at(L, s) {
 }
 
 /* ================= map language + place bubbles ================= */
-/* Map languages are free: TRIP.langs lists any codes (es, en, it, pt-BR…). Interface texts of the map come
+/* Map languages are free: TRIP.langs lists any codes (en, es, it, pt-BR…). Interface texts of the map come
    built in for the languages in UI; for another one, write them in TRIP.ui[code] (missing keys use English).
    TRIP.nativeLang = the destination's own script (ja, ko, zh…): those names show as a coloured second name
    in the bubbles, and the `jp` field of stages and places holds the name in that script. */
@@ -581,8 +581,8 @@ const UI = {
   zh: {map: '地图', base: '据点', quest: '任务', trail: '走过的路线', hint: '点击地名', pause: '暂停', play: '继续', close: '关闭',
        see: '前往关卡 ↓', from: '据点：', photos: '{n}张照片', tour: '跟团', mission: '任务', none: '还没有登记的地点。'},
 };
-const LANGS = [...new Set((Array.isArray(TRIP.langs) ? TRIP.langs : ['es']).filter(l => typeof l === 'string' && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(l)))];
-if (!LANGS.length) LANGS.push('es');
+const LANGS = [...new Set((Array.isArray(TRIP.langs) ? TRIP.langs : ['en']).filter(l => typeof l === 'string' && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(l)))];
+if (!LANGS.length) LANGS.push('en');
 const uiOf = l => UI[l] || UI[l.split('-')[0]] || null;
 LANGS.forEach(l => { UI[l] = {...UI.en, ...(uiOf(l) || {}), ...((TRIP.ui || {})[l] || {})}; });
 const NATIVE = TRIP.nativeLang || null;
@@ -594,7 +594,7 @@ try { const v = localStorage.getItem(KEYP + '-lang'); if (LANGS.includes(v)) lan
   box.replaceChildren(...LANGS.map(l => { const b = el('button', null, LANG_NAMES[l] || l.toUpperCase()); b.type = 'button'; b.dataset.l = l; b.lang = l; return b; }));
   box.hidden = LANGS.length < 2;
 }
-const pick = (v, l) => v == null ? '' : typeof v === 'string' ? v : (v[l] ?? v[String(l).split('-')[0]] ?? v.es ?? Object.values(v)[0] ?? '');
+const pick = (v, l) => v == null ? '' : typeof v === 'string' ? v : (v[l] ?? v[String(l).split('-')[0]] ?? v.en ?? Object.values(v)[0] ?? '');
 const native = v => (NATIVE && v && typeof v === 'object' && v[NATIVE]) || '';
 const LBL = {};   // label text on the map, per language
 Object.entries(BASES).forEach(([k, b]) => { LBL[k] = b.label; });
@@ -603,13 +603,13 @@ const SPOT = {};  // place labels: which quests they hold and which base they ha
 SPOTS_CFG.forEach(sp => { SPOT[sp.key] = {qs: sp.quests || [], stage: sp.stage, note: sp.note}; });
 const STAGE_BY = Object.fromEntries(STAGES.map(s => [s.id, s]));
 const stageLine = (s, l) => { const w = pick(s.when, l), d = pick(s.detail, l); return w && d ? w + (l === 'ja' ? '・' : ' · ') + d : w || d; };
-const QN = Object.fromEntries(QUESTS_ALL.map(q => [q.id, q.names || (NATIVE && q.jp ? {es: q.name, [NATIVE]: q.jp} : q.name)]));
-SPOTS_CFG.forEach(sp => (sp.quests || []).forEach(id => QN[id] || warn(`spot "${sp.key}" apunta a un lugar que no existe:`, id)));
-const MON = {ENE: 1, FEB: 2, MAR: 3, ABR: 4, MAY: 5, JUN: 6, JUL: 7, AGO: 8, SEP: 9, OCT: 10, NOV: 11, DIC: 12};
+const QN = Object.fromEntries(QUESTS_ALL.map(q => [q.id, q.names || (NATIVE && q.jp ? {en: q.name, [NATIVE]: q.jp} : q.name)]));
+SPOTS_CFG.forEach(sp => (sp.quests || []).forEach(id => QN[id] || warn(`spot "${sp.key}" points to a place that does not exist:`, id)));
+const MON = {JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12};
 const CJK = l => /^(ja|ko|zh)\b/.test(l);
-function fmtDay(d) {   // '21 OCT' -> 'OCT 21' / '10月21日' / '21 OTT' (the badges in trip.js are written in Spanish)
-  if (lang === 'es' || !d) return d;
-  const m = d.match(/^(\d+)?\s*(ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|OCT|NOV|DIC)\s*(\?)?$/);
+function fmtDay(d) {   // '21 OCT' -> '21 OCT' / '10月21日' / '21 OTT' (the badges in trip.js are written in English)
+  if (lang === 'en' || !d) return d;
+  const m = d.match(/^(\d+)?\s*(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\s*(\?)?$/);
   if (!m) return d;
   let s;
   try { s = new Intl.DateTimeFormat(lang, m[1] ? {month: 'short', day: 'numeric'} : {month: 'short'}).format(new Date(2001, MON[m[2]] - 1, +(m[1] || 1))); }
@@ -617,7 +617,7 @@ function fmtDay(d) {   // '21 OCT' -> 'OCT 21' / '10月21日' / '21 OTT' (the ba
   return s.toLocaleUpperCase(lang) + (m[3] ? (CJK(lang) ? '?' : ' ?') : '');
 }
 const legText = L => pick(L.say, lang);
-const T = k => (UI[lang] || UI.es)[k];
+const T = k => (UI[lang] || UI.en)[k];
 const mapBox = document.querySelector('.map');
 let bub = null, bubKey = null;
 function qInfo(id) {
@@ -733,9 +733,9 @@ function layoutLabels() {
 function applyLang() {
   document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === lang ? 'true' : 'false'));
   document.getElementById('map-h').textContent = T('map');
-  document.querySelectorAll('#mapa [data-i]').forEach(el => { el.textContent = T(el.dataset.i); });
+  document.querySelectorAll('#map-section [data-i]').forEach(el => { el.textContent = T(el.dataset.i); });
   map.setAttribute('aria-label', pick(M.aria, lang));
-  document.getElementById('mapa').setAttribute('lang', lang);
+  document.getElementById('map-section').setAttribute('lang', lang);
   labels.querySelectorAll('.lbl').forEach(l => { const v = LBL[l.dataset.k]; if (v) l.textContent = pick(v, lang); });
   layoutLabels();
   const tg = document.getElementById('toggle'); if (tg) tg.textContent = paused ? T('play') : T('pause');
@@ -854,7 +854,7 @@ toggle.addEventListener('click', () => { paused = !paused; toggle.textContent = 
 applyLang();
 
 /* ================= calendar ================= */
-const BC = {home: '#f6eedb'}, BN = {home: (TRIP.calendar || {}).flyingName || 'el viaje de vuelta'}, SIDE = {};
+const BC = {home: '#f6eedb'}, BN = {home: (TRIP.calendar || {}).flyingName || 'the trip home'}, SIDE = {};
 STAGES.forEach(s => { BC[s.id] = s.color; BN[s.id] = s.short || (s.jp ? `${s.jp} ${s.name}` : s.name); if (s.dayText) SIDE[s.id] = s.dayText; });
 const CAL = TRIP.calendar || {};
 const NOTE = CAL.notes || {}, PLAN = CAL.plans || {};
@@ -876,11 +876,11 @@ function show(btn, d, i) {
   selBtn = btn; btn.classList.add('sel');
   const b = baseOf(d), key = toYmd(d);
   info.innerHTML = '';
-  const h = document.createElement('span'); h.className = 'd'; h.textContent = `${WD[d.getDay()]} ${d.getDate()} ${MO[d.getMonth()]} · DÍA ${i+1}/${NDAYS}`;
-  const s = document.createElement('span'); s.className = 'j'; s.textContent = b === 'home' ? (CAL.flyingNight || 'Noche de viaje.') : b ? 'Noche en ' + BN[b] + '.' : '';
+  const h = document.createElement('span'); h.className = 'd'; h.textContent = `${WD[d.getDay()]} ${d.getDate()} ${MO[d.getMonth()]} · DAY ${i+1}/${NDAYS}`;
+  const s = document.createElement('span'); s.className = 'j'; s.textContent = b === 'home' ? (CAL.flyingNight || 'Night in transit.') : b ? 'Night in ' + BN[b] + '.' : '';
   const t = document.createElement('span'); t.textContent = ' ' + (NOTE[key] || PLAN[key] || SIDE[b] || '');
   info.append(h, document.createElement('br'), s, t);
-  window.__phDay = 'dia-' + key;
+  window.__phDay = 'dia-' + key;   // storage key of the day's photos (fotos/dia-YYYY-MM-DD); kept in Spanish so saved photos stay found
   if (window.__phDayChanged) window.__phDayChanged();
 }
 let defaultIdx = 0;
@@ -906,8 +906,8 @@ const leg = document.getElementById('callegend');
   li.append(s.legend || tx((s.map || {}).label) || s.name);
   leg.appendChild(li);
 });
-{ const li = document.createElement('li'); li.innerHTML = '<span class="sw" style="--c:var(--deep);box-shadow:0 0 0 2px var(--paper)"></span>'; li.append('Esquina = día de traslado'); leg.appendChild(li); }
-if (TOURS.size) { const li = document.createElement('li'); li.innerHTML = '<span class="sw star">✦</span>'; li.append('Día de tour'); leg.appendChild(li); }
+{ const li = document.createElement('li'); li.innerHTML = '<span class="sw" style="--c:var(--deep);box-shadow:0 0 0 2px var(--paper)"></span>'; li.append('Corner = travel day'); leg.appendChild(li); }
+if (TOURS.size) { const li = document.createElement('li'); li.innerHTML = '<span class="sw star">✦</span>'; li.append('Tour day'); leg.appendChild(li); }
 
 /* ================= countdown ================= */
 {
@@ -916,11 +916,11 @@ if (TOURS.size) { const li = document.createElement('li'); li.innerHTML = '<span
   const fill = (s, vars) => esc(s || '').replace(/\*([^*]+)\*/g, '<b>$1</b>').replace(/\{(n|total)\}/g, (_, k) => `<b>${vars[k]}</b>`).replace(/\{base\}/g, () => esc(vars.base || ''));
   const diff = Math.round((START - today) / 864e5);
   let msg;
-  if (diff > 1) msg = fill(C.before || 'Faltan {n} días', {n: diff});
-  else if (diff === 1) msg = fill(C.tomorrow || '*¡Mañana* empieza el viaje!', {});
-  else if (diff === 0) msg = fill(C.today || '*¡Hoy* empieza el viaje!', {});
-  else if (today <= END) { const n = -diff + 1, b = baseOf(today); msg = fill(C.during || 'Día {n} de {total}', {n, total: NDAYS, base: b === 'home' ? (C.flying || 'el avión') : (BN[b] || '')}); }
-  else msg = fill(C.after || '*GAME CLEAR* · Viaje completado.', {});
+  if (diff > 1) msg = fill(C.before || '{n} days to go', {n: diff});
+  else if (diff === 1) msg = fill(C.tomorrow || 'The trip starts *tomorrow*!', {});
+  else if (diff === 0) msg = fill(C.today || 'The trip starts *today*!', {});
+  else if (today <= END) { const n = -diff + 1, b = baseOf(today); msg = fill(C.during || 'Day {n} of {total}', {n, total: NDAYS, base: b === 'home' ? (C.flying || 'the plane') : (BN[b] || '')}); }
+  else msg = fill(C.after || '*GAME CLEAR* · Trip complete.', {});
   document.getElementById('count').innerHTML = msg + '<span class="cur"></span>';
 }
 
@@ -966,8 +966,8 @@ document.querySelectorAll('.stage').forEach(stage => {
     const boxes = [...list.querySelectorAll('.q-check input')], done = boxes.filter(b => b.checked).length;
     const ph = window.__phCount ? boxes.reduce((n, b) => n + window.__phCount(b.id), 0) : 0;
     const open = btn.getAttribute('aria-expanded') === 'true';
-    lab.textContent = open ? '▲ OCULTAR DETALLE' : `▼ VER ${boxes.length} ${boxes.length === 1 ? 'LUGAR' : 'LUGARES'}`;
-    meta.textContent = `✓ ${done}/${boxes.length}` + (ph ? ` · ▣ ${ph} FOTOS` : '');
+    lab.textContent = open ? '▲ HIDE DETAILS' : `▼ SEE ${boxes.length} ${boxes.length === 1 ? 'PLACE' : 'PLACES'}`;
+    meta.textContent = `✓ ${done}/${boxes.length}` + (ph ? ` · ▣ ${ph} PHOTOS` : '');
   };
   btn.addEventListener('click', () => set(list.hidden, true));
   list.addEventListener('change', refresh);
