@@ -1,0 +1,116 @@
+<title>Plantilla Quest</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap">
+<link rel="stylesheet" href="css/quest.css">
+
+<main class="wrap" id="app">
+
+  <header>
+    <div class="screen">
+      <canvas id="scene" width="160" height="96" aria-hidden="true"></canvas>
+      <div class="title">
+        <p class="kicker" id="kicker"></p>
+        <h1><span class="jp" id="h1-big"></span><span class="en" id="h1-sub"></span></h1>
+      </div>
+    </div>
+
+    <div class="win hud">
+      <p class="count" id="count"><span class="cur"></span></p>
+      <dl class="stats" id="stats"></dl>
+      <div class="party" id="party" hidden>
+        <p class="party-h"><span class="t" id="party-t">PARTY</span><span class="s" id="party-s">¿Quién juega en este móvil?</span></p>
+        <div class="party-row" id="party-row"></div>
+        <button class="btn alt sm party-edit" type="button" id="party-edit">✎ NOMBRES</button>
+      </div>
+    </div>
+  </header>
+
+  <section id="mapa" aria-labelledby="h-mapa">
+    <h2 class="sh" id="h-mapa"><span class="en" id="map-h">MAPA</span><span class="jp" data-flavor="map"></span>
+      <span class="lang" role="group" aria-label="Idioma / Language"></span></h2>
+    <div class="win">
+      <div class="map">
+        <canvas id="map" width="160" height="111" role="img" aria-label="Mapa del viaje"></canvas>
+        <div id="labels"></div>
+      </div>
+      <div class="dialog" aria-live="polite"><p id="say">Cargando mapa…</p><span class="caret" aria-hidden="true">▼</span></div>
+      <div class="map-tools">
+        <ul class="legend">
+          <li><span class="sw" style="--c:#ff8c42"></span><span data-i="base">Base</span></li>
+          <li><span class="sw star">✦</span><span data-i="quest">Misión</span></li>
+          <li><span class="sw trail"></span><span data-i="trail">Ruta recorrida</span></li>
+          <li><span class="sw star">☞</span><span data-i="hint">Toca un nombre del mapa</span></li>
+        </ul>
+        <button class="btn" id="toggle" type="button">PAUSA</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="calendario" aria-labelledby="h-cal">
+    <h2 class="sh" id="h-cal"><span class="en">CALENDARIO</span><span class="jp" data-flavor="calendar"></span></h2>
+    <div class="win">
+      <div class="cal-head" aria-hidden="true"><span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+      <div class="cal" id="cal"></div>
+      <div class="dialog"><p id="dayinfo">Toca un día para ver dónde dormimos.</p></div>
+      <div class="ph" id="dayph" hidden></div>
+      <ul class="legend cal-legend" id="callegend"></ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-st">
+    <h2 class="sh" id="h-st"><span class="en">STAGES</span><span class="jp" data-flavor="stages"></span></h2>
+    <div class="stages" id="stages">
+      <section class="win finale" id="finale" aria-label="Fin del viaje"></section>
+    </div>
+  </section>
+
+  <section id="album" aria-labelledby="h-album" hidden>
+    <h2 class="sh" id="h-album"><span class="en">ÁLBUM</span><span class="jp" data-flavor="album"></span></h2>
+    <div class="win">
+      <div class="al-top">
+        <p class="al-count" id="al-count"></p>
+        <div class="al-nav"><button class="btn" type="button" id="al-prev" aria-label="Fotos anteriores">◀</button><button class="btn" type="button" id="al-next" aria-label="Fotos siguientes">▶</button></div>
+      </div>
+      <div class="al-chips" id="al-chips" role="group" aria-label="Ir a un día"></div>
+      <div class="al-track" id="al-track" tabindex="0" aria-label="Carrusel de fotos"></div>
+      <p class="al-empty" id="al-empty" hidden>Aún no hay fotos. Súbelas con + FOTO en una misión o en un día del calendario.</p>
+      <ul class="legend al-legend">
+        <li><span class="al-sw m"></span>Misión o tour: marco del color del stage, con su sprite</li>
+        <li><span class="al-sw d"></span>Día del calendario: marco punteado con la fecha</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<nav class="qnav" aria-label="Accesos rápidos">
+  <a href="#mapa" id="qn-mapa"><span class="ic" aria-hidden="true">▦</span>MAPA</a>
+  <a href="#album" id="qn-album" hidden><span class="ic" aria-hidden="true">▣</span>ÁLBUM</a>
+  <a href="#top" class="up" id="qn-top" aria-label="Volver arriba"><span class="ic" aria-hidden="true">▲</span></a>
+</nav>
+<script src="js/nav.js"></script>
+<dialog class="lb" id="lb" aria-label="Foto">
+  <img id="lb-img" alt="" draggable="false">
+  <div class="lb-note" id="lb-note" hidden></div>
+  <div class="lb-bar">
+    <span class="lb-cap" id="lb-cap"></span>
+    <span class="lb-btns">
+      <button class="btn alt" type="button" id="lb-prev" aria-label="Foto anterior">◀</button>
+      <button class="btn alt" type="button" id="lb-next" aria-label="Foto siguiente">▶</button>
+      <button class="btn del" type="button" id="lb-del" hidden>BORRAR</button>
+      <button class="btn" type="button" id="lb-close">CERRAR</button>
+    </span>
+  </div>
+</dialog>
+<dialog class="who" id="who" aria-labelledby="who-h">
+  <h2 id="who-h">¿QUIÉN ERES?</h2>
+  <p>Elige tu jugador. Tus fotos y comentarios llevarán tu avatar. Se recuerda en este dispositivo.</p>
+  <div class="party-row" id="who-row"></div>
+  <div class="lb-bar"><span></span><button class="btn alt" type="button" id="who-cancel">CANCELAR</button></div>
+</dialog>
+<input type="file" id="ph-file" accept="image/*" multiple hidden>
+
+<!-- the trip: every place, date and text comes from trip.js; the engine never names a place -->
+<script src="trip.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/photos.js"></script>
