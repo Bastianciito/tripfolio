@@ -215,6 +215,42 @@ const leaves = Array.from({length: 22}, () => ({x: rnd()*SW, y: rnd()*SH, v: .35
 const TREES = [[6,80,8],[17,84,5],[44,82,6],[57,85,4],[92,85,5],[138,81,8],[152,84,6],[124,85,4]];
 const px = (c, x, y, w = 1, h = 1) => { sx.fillStyle = c; sx.fillRect(x, y, w, h); };
 
+/* a bullet train crossing the bottom of the scene; stripe = colour of its side line */
+function drawTrain(t, stripe, base = 87) {
+  const per = 240, tx0 = -60 + (t % per) * 1.6;
+  if (tx0 >= SW) return;
+  const L = 52, top = base - 6;
+  for (let c = 0; c < L; c++) {
+    const x = Math.round(tx0) + c;
+    if (x < 0 || x >= SW) continue;
+    const nose = c > L - 12 ? Math.round((c - (L - 12)) * 0.42) : 0;
+    for (let y = top + nose; y <= base; y++) {
+      let col = '#f2f2ff';
+      if (y === base) col = '#8b8fb0';
+      else if (y === base - 2) col = stripe;
+      else if (y === base - 4 && c % 4 !== 0 && c < L - 12 && c > 2) col = '#1f2860';
+      else if (y === top + nose && nose) col = '#d7d9f2';
+      px(col, x, y);
+    }
+  }
+}
+const bands = (cols, bh, y0 = 0) => {   // sky in flat bands with dithered seams
+  cols.forEach((c, i) => px(c, 0, y0 + i*bh, SW, bh));
+  for (let i = 1; i < cols.length; i++) for (let x = (i & 1); x < SW; x += 2) px(cols[i-1], x, y0 + i*bh);
+};
+const disc = (cx, cy, r, col, cut) => {   // sun or moon; cut = retro gaps in the lower half
+  for (let y = -r; y <= r; y++) {
+    if (cut && y > 2 && y % 3 === 0) continue;
+    const hw = Math.floor(Math.sqrt(r*r - y*y));
+    px(typeof col === 'function' ? col((y + r) / (2*r)) : col, cx - hw, cy + y, hw*2 + 1, 1);
+  }
+};
+const bird = (x, y, t, c = '#1a1240') => {   // a gull in two flapping frames
+  const up = (t >> 3) & 1;
+  px(c, x, y); px(c, x - 1, y - up); px(c, x + 1, y - up); px(c, x - 2, y - 1 + up); px(c, x + 2, y - 1 + up);
+};
+const flyBy = (t, speed, off, span = SW + 20) => ((t * speed + off) % span) - 10;
+
 function drawScene(t) {
   // sky bands with dithered seams
   const bh = 6;
@@ -285,24 +321,7 @@ function drawScene(t) {
   px('#100b28', 0, 87, SW, SH - 87);
   px('#5b5480', 0, 88, SW, 1);
   for (let x = (t*3) % 4; x < SW; x += 4) px('#2d2754', x, 89, 2, 1);
-  // shinkansen
-  const per = 240, tx0 = -60 + (t % per) * 1.6;
-  if (tx0 < SW) {
-    const L = 52;
-    for (let c = 0; c < L; c++) {
-      const x = Math.round(tx0) + c;
-      if (x < 0 || x >= SW) continue;
-      const nose = c > L - 12 ? Math.round((c - (L - 12)) * 0.42) : 0;
-      for (let y = 81 + nose; y <= 87; y++) {
-        let col = '#f2f2ff';
-        if (y === 87) col = '#8b8fb0';
-        else if (y === 85) col = '#2f6fd6';
-        else if (y === 83 && c % 4 !== 0 && c < L - 12 && c > 2) col = '#1f2860';
-        else if (y === 81 + nose && nose) col = '#d7d9f2';
-        px(col, x, y);
-      }
-    }
-  }
+  drawTrain(t, '#2f6fd6');
   // falling momiji
   leaves.forEach(l => {
     if (!reduce) {
@@ -328,7 +347,98 @@ function drawNight(t) {
   for (let x = 0; x < SW; x++) { const top = 76 + Math.round(3*Math.sin(x/9 + 1)); px('#1a1240', x, top, 1, SH - top); }
   px('#100b28', 0, 87, SW, SH - 87);
 }
-const THEMES = {'japan-autumn': drawScene, night: drawNight};
+/* mountain: dawn over snowy peaks, a lake, pines and falling snow */
+const HERO_PEAKS = [[18, 34, .95], [58, 22, 1.05], [96, 30, .9], [134, 20, 1], [166, 34, .9]];
+const PINES = [[3, 9], [9, 13], [16, 8], [27, 11], [118, 9], [128, 14], [137, 10], [146, 12], [155, 8]];
+const SNOW = Array.from({length: 26}, () => ({x: rnd()*SW, y: rnd()*SH, v: .25 + rnd()*.35, ph: rnd()*6.28}));
+function drawMountain(t) {
+  bands(['#1c1650','#272066','#352b7c','#4a3a8e','#66489a','#8a58a0','#b56b9e','#df8496'], 9);
+  px('#df8496', 0, 72, SW, 4);
+  stars.forEach(s => { if (s.y < 22 && (t + s.ph) % 30 < 24) px('#cfc6ff', s.x, s.y); });
+  disc(40, 54, 9, k => k < .5 ? '#fff0a0' : '#ffc65a');
+  for (let x = 0; x < SW; x++) {   // far range: the nearest peak decides the slope, snow on top, shade on its east face
+    let top = 99, pk = null;
+    HERO_PEAKS.forEach(p => { const v = p[1] + Math.abs(x - p[0]) * p[2] + ((x * 7) % 3); if (v < top) { top = v; pk = p; } });
+    for (let y = Math.max(0, Math.round(top)); y < 74; y++) {
+      const shade = x > pk[0], snow = y - pk[1] < 9 + ((x * 5) % 4);
+      px(snow ? (shade ? '#c8bff0' : '#f3efff') : (shade ? '#3b2f78' : '#55459a'), x, y);
+    }
+  }
+  for (let x = 0; x < SW; x++) { const top = 64 + Math.round(4*Math.sin(x/13 + 1) + 2*Math.sin(x/5)); px('#2a215e', x, top, 1, 74 - top); }
+  px('#3d3a8a', 0, 74, SW, 12);   // lake with the peaks' glow shimmering on it
+  for (let y = 75; y < 86; y += 2) for (let x = ((y * 7 + (t >> 2)) % 9); x < SW; x += 9) px(y < 79 ? '#c8bff0' : '#6a63b0', x, y, 3, 1);
+  px('#100b28', 0, 86, SW, SH - 86);
+  PINES.forEach(([x, h]) => {
+    for (let i = 0; i < h; i++) { const hw = Math.floor(i * .4); px('#120a2c', x - hw, 86 - h + i, hw*2 + 1, 1); }
+    px('#120a2c', x, 86, 1, 2);
+  });
+  bird(Math.round(flyBy(t, .45, 0)), 30 + Math.round(2*Math.sin(t/20)), t);
+  bird(Math.round(flyBy(t, .45, 14)), 35 + Math.round(2*Math.sin(t/17)), t + 4);
+  SNOW.forEach(f => {
+    if (!reduce) { f.y += f.v; f.x += Math.sin(t/9 + f.ph) * .3; if (f.y > SH) { f.y = -2; f.x = rnd()*SW; } }
+    px('#fffaf0', Math.round(f.x), Math.round(f.y));
+  });
+}
+
+/* beach: sunset sea with a palm, a sailboat and gulls */
+function drawBeach(t) {
+  bands(SKY.slice(0, 10), 6);
+  disc(98, 58, 15, k => k < .35 ? '#fff0a0' : k < .7 ? '#ffc65a' : '#ff8a4a', true);
+  bands(['#4a2a7a','#3b2470','#2f1f66','#271a5c'], 5, 60);
+  for (let y = 61; y < 80; y += 2) {   // sun's path on the water
+    const hw = Math.max(1, 13 - Math.round((y - 60) * .35)), dx = Math.round(2*Math.sin(t/5 + y));
+    for (let x = 98 - hw + dx; x <= 98 + hw + dx; x += 4) px(y < 70 ? '#ffd23f' : '#ff8a4a', x, y, 2, 1);
+  }
+  stars.forEach(s => { if ((t + s.ph) % 30 === 0) px('#fff6c8', s.x, 62 + (s.y % 16)); });
+  const bx = Math.round(flyBy(t, .25, 30, SW + 40)) - 10;   // sailboat on the horizon
+  px('#120a2c', bx - 3, 59, 8, 1); px('#120a2c', bx - 2, 60, 6, 1); px('#120a2c', bx, 50, 1, 9);
+  for (let i = 0; i < 8; i++) px('#f6eedb', bx + 1, 51 + i, Math.max(1, Math.round(i * .6)), 1);
+  for (let x = 0; x < SW; x++) {   // shore: foam over the sand
+    const top = 80 + Math.round(1.5*Math.sin(x/8 + t/10));
+    px('#c98a5a', x, top, 1, SH - top);
+    px('#f6eedb', x, top, 1, 1);
+    if ((x + (t >> 1)) % 5 === 0) px('#a6ecf3', x, top - 1);
+  }
+  for (let y = 86; y < SH; y++) for (let x = (y & 1); x < SW; x += 6) px('#b07448', x, y);
+  const sway = Math.round(2 * Math.sin(t / 14));   // palm: curved trunk and drooping fronds
+  for (let i = 0; i < 40; i++) { const y = 94 - i, x = 20 + Math.round(i * i * .006 + i * .1) + (i > 30 ? Math.round(sway * (i - 30) / 10) : 0); px('#2a1a1a', x, y, 2, 1); }
+  const top = [26 + sway, 54];
+  [[-14, 4], [-9, 9], [-3, 11], [5, 10], [11, 6], [15, 2]].forEach(([dx, dy]) => {
+    const n = Math.max(Math.abs(dx), dy);
+    for (let i = 0; i <= n; i++) { const k = i / n; px('#1a3a2a', top[0] + Math.round(dx * k), top[1] - 3 + Math.round(dy * k * k + (-4 + 4 * k) * (1 - k) * 2), 2, 1); }
+  });
+  px('#4f2a1a', top[0], top[1] - 2, 2, 2);
+  bird(Math.round(flyBy(t, .6, 70)), 22 + Math.round(3*Math.sin(t/15)), t);
+  bird(Math.round(flyBy(t, .6, 82)), 27 + Math.round(3*Math.sin(t/13)), t + 3);
+}
+
+/* city: night skyline with twinkling windows, a radio tower and an elevated train */
+const skyline = (h0, h1, w0, w1) => { const b = []; for (let x = -2; x < SW;) { const w = w0 + Math.floor(rnd()*(w1 - w0 + 1)); b.push([x, w, h0 + Math.floor(rnd()*(h1 - h0))]); x += w + (rnd() < .3 ? 1 : 0); } return b; };
+const CITY_FAR = skyline(26, 50, 6, 12), CITY_NEAR = skyline(12, 34, 7, 14);
+const WIN = ['#ffd23f', '#ffb13a', '#a6ecf3', '#fff0c8'];
+function drawCity(t) {
+  bands(NIGHT_SKY, 12);
+  stars.forEach(s => { const on = (t + s.ph) % 30; if (on < 24) px(on < 3 ? '#fff6c8' : '#cfc6ff', s.x, s.y); });
+  disc(128, 18, 7, '#fff0c8');
+  px('#efe0b0', 125, 16, 2, 2); px('#efe0b0', 130, 20, 2, 1);
+  CITY_FAR.forEach(([x, w, h]) => px('#2a1d5c', x, 84 - h, w, h));
+  const tw = 52;   // radio tower, red light blinking on top
+  for (let y = 22; y < 84; y++) { const hw = Math.floor((y - 22) / 9); px('#2a1d5c', tw - hw, y, hw*2 + 1, 1); }
+  px('#2a1d5c', tw, 14, 1, 8);
+  if (t % 30 < 15) { px('#e8432f', tw, 13); px('#ff6f91', tw - 1, 13); px('#ff6f91', tw + 1, 13); }
+  CITY_NEAR.forEach(([x, w, h]) => {
+    px('#1a1240', x, 84 - h, w, h);
+    for (let y = 84 - h + 2; y < 81; y += 3) for (let wx = x + 1; wx < x + w - 1; wx += 2) {
+      const slot = Math.floor((t + wx * 5) / 90), hsh = (Math.imul(wx, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(slot, 83492791)) >>> 0;
+      if (hsh % 100 < 32) px(WIN[hsh % 4], wx, y);
+    }
+  });
+  px('#100b28', 0, 84, SW, SH - 84);   // viaduct and train
+  px('#5b5480', 0, 88, SW, 1);
+  for (let x = 4; x < SW; x += 16) px('#2d2754', x, 89, 2, SH - 89);
+  drawTrain(t, '#e8432f');
+}
+const THEMES = {'japan-autumn': drawScene, night: drawNight, mountain: drawMountain, beach: drawBeach, city: drawCity};
 const drawHero = THEMES[(TRIP.hero || {}).theme] || drawNight;
 
 /* ================= map ================= */
@@ -447,10 +557,36 @@ function at(L, s) {
 }
 
 /* ================= map language + place bubbles ================= */
-const ENGINE_LANGS = ['es', 'en', 'ja'];
-const LANGS = (TRIP.langs || ENGINE_LANGS).filter(l => ENGINE_LANGS.includes(l));
+/* Map languages are free: TRIP.langs lists any codes (es, en, it, pt-BR…). Interface texts of the map come
+   built in for the languages in UI; for another one, write them in TRIP.ui[code] (missing keys use English).
+   TRIP.nativeLang = the destination's own script (ja, ko, zh…): those names show as a coloured second name
+   in the bubbles, and the `jp` field of stages and places holds the name in that script. */
+const UI = {
+  es: {map: 'MAPA', base: 'Base', quest: 'Misión', trail: 'Ruta recorrida', hint: 'Toca un nombre del mapa', pause: 'PAUSA', play: 'SEGUIR', close: 'Cerrar',
+       see: 'VER ETAPA ↓', from: 'Desde', photos: '×{n} FOTOS', tour: 'TOUR', mission: 'MISIÓN', none: 'Aún sin lugares registrados.'},
+  en: {map: 'MAP', base: 'Base', quest: 'Quest', trail: 'Route so far', hint: 'Tap a place name', pause: 'PAUSE', play: 'PLAY', close: 'Close',
+       see: 'SEE STAGE ↓', from: 'From', photos: '×{n} PHOTOS', tour: 'TOUR', mission: 'QUEST', none: 'No places registered yet.'},
+  pt: {map: 'MAPA', base: 'Base', quest: 'Missão', trail: 'Rota percorrida', hint: 'Toque num nome do mapa', pause: 'PAUSA', play: 'SEGUIR', close: 'Fechar',
+       see: 'VER ETAPA ↓', from: 'De', photos: '×{n} FOTOS', tour: 'TOUR', mission: 'MISSÃO', none: 'Ainda sem lugares registrados.'},
+  fr: {map: 'CARTE', base: 'Base', quest: 'Quête', trail: 'Trajet parcouru', hint: 'Touchez un nom sur la carte', pause: 'PAUSE', play: 'REPRENDRE', close: 'Fermer',
+       see: 'VOIR L’ÉTAPE ↓', from: 'Depuis', photos: '×{n} PHOTOS', tour: 'TOUR', mission: 'QUÊTE', none: 'Aucun lieu pour l’instant.'},
+  it: {map: 'MAPPA', base: 'Base', quest: 'Missione', trail: 'Percorso fatto', hint: 'Tocca un nome sulla mappa', pause: 'PAUSA', play: 'RIPRENDI', close: 'Chiudi',
+       see: 'VEDI TAPPA ↓', from: 'Da', photos: '×{n} FOTO', tour: 'TOUR', mission: 'MISSIONE', none: 'Ancora nessun luogo.'},
+  de: {map: 'KARTE', base: 'Basis', quest: 'Quest', trail: 'Bisherige Route', hint: 'Tippe auf einen Ortsnamen', pause: 'PAUSE', play: 'WEITER', close: 'Schließen',
+       see: 'ZUR ETAPPE ↓', from: 'Ab', photos: '×{n} FOTOS', tour: 'TOUR', mission: 'QUEST', none: 'Noch keine Orte eingetragen.'},
+  ja: {map: 'マップ', base: '拠点', quest: 'クエスト', trail: '通ったルート', hint: '地名をタップ', pause: '一時停止', play: '再開', close: '閉じる',
+       see: 'ステージへ ↓', from: '拠点：', photos: '{n}枚', tour: 'ツアー', mission: 'クエスト', none: 'まだ登録された場所はありません。'},
+  ko: {map: '지도', base: '거점', quest: '퀘스트', trail: '지나온 길', hint: '지명을 눌러 보세요', pause: '일시정지', play: '재생', close: '닫기',
+       see: '스테이지로 ↓', from: '거점:', photos: '사진 {n}장', tour: '투어', mission: '퀘스트', none: '아직 등록된 장소가 없어요.'},
+  zh: {map: '地图', base: '据点', quest: '任务', trail: '走过的路线', hint: '点击地名', pause: '暂停', play: '继续', close: '关闭',
+       see: '前往关卡 ↓', from: '据点：', photos: '{n}张照片', tour: '跟团', mission: '任务', none: '还没有登记的地点。'},
+};
+const LANGS = [...new Set((Array.isArray(TRIP.langs) ? TRIP.langs : ['es']).filter(l => typeof l === 'string' && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(l)))];
 if (!LANGS.length) LANGS.push('es');
-const LANG_NAMES = {es: 'ES', en: 'EN', ja: '日本語', ...(TRIP.langNames || {})};
+const uiOf = l => UI[l] || UI[l.split('-')[0]] || null;
+LANGS.forEach(l => { UI[l] = {...UI.en, ...(uiOf(l) || {}), ...((TRIP.ui || {})[l] || {})}; });
+const NATIVE = TRIP.nativeLang || null;
+const LANG_NAMES = {ja: '日本語', ko: '한국어', zh: '中文', ...(TRIP.langNames || {})};
 let lang = LANGS[0];
 try { const v = localStorage.getItem(KEYP + '-lang'); if (LANGS.includes(v)) lang = v; } catch (e) {}
 {
@@ -458,15 +594,8 @@ try { const v = localStorage.getItem(KEYP + '-lang'); if (LANGS.includes(v)) lan
   box.replaceChildren(...LANGS.map(l => { const b = el('button', null, LANG_NAMES[l] || l.toUpperCase()); b.type = 'button'; b.dataset.l = l; b.lang = l; return b; }));
   box.hidden = LANGS.length < 2;
 }
-const UI = {
-  es: {map: 'MAPA', base: 'Base', quest: 'Misión', trail: 'Ruta recorrida', hint: 'Toca un nombre del mapa', pause: 'PAUSA', play: 'SEGUIR', close: 'Cerrar',
-       see: 'VER ETAPA ↓', from: 'Desde', photos: 'FOTOS', tour: 'TOUR', mission: 'MISIÓN', none: 'Aún sin lugares registrados.'},
-  en: {map: 'MAP', base: 'Base', quest: 'Quest', trail: 'Route so far', hint: 'Tap a place name', pause: 'PAUSE', play: 'PLAY', close: 'Close',
-       see: 'SEE STAGE ↓', from: 'From', photos: 'PHOTOS', tour: 'TOUR', mission: 'QUEST', none: 'No places registered yet.'},
-  ja: {map: 'マップ', base: '拠点', quest: 'クエスト', trail: '通ったルート', hint: '地名をタップ', pause: '一時停止', play: '再開', close: '閉じる',
-       see: 'ステージへ ↓', from: '拠点：', photos: '枚', tour: 'ツアー', mission: 'クエスト', none: 'まだ登録された場所はありません。'},
-};
-const pick = (v, l) => v == null ? '' : typeof v === 'string' ? v : (v[l] ?? v.es ?? Object.values(v)[0] ?? '');
+const pick = (v, l) => v == null ? '' : typeof v === 'string' ? v : (v[l] ?? v[String(l).split('-')[0]] ?? v.es ?? Object.values(v)[0] ?? '');
+const native = v => (NATIVE && v && typeof v === 'object' && v[NATIVE]) || '';
 const LBL = {};   // label text on the map, per language
 Object.entries(BASES).forEach(([k, b]) => { LBL[k] = b.label; });
 SPOTS_CFG.forEach(sp => { LBL[sp.key] = sp.label; });
@@ -474,16 +603,18 @@ const SPOT = {};  // place labels: which quests they hold and which base they ha
 SPOTS_CFG.forEach(sp => { SPOT[sp.key] = {qs: sp.quests || [], stage: sp.stage, note: sp.note}; });
 const STAGE_BY = Object.fromEntries(STAGES.map(s => [s.id, s]));
 const stageLine = (s, l) => { const w = pick(s.when, l), d = pick(s.detail, l); return w && d ? w + (l === 'ja' ? '・' : ' · ') + d : w || d; };
-const QN = Object.fromEntries(QUESTS_ALL.map(q => [q.id, q.names || {es: q.name, en: q.name, ja: q.jp || q.name}]));
+const QN = Object.fromEntries(QUESTS_ALL.map(q => [q.id, q.names || (NATIVE && q.jp ? {es: q.name, [NATIVE]: q.jp} : q.name)]));
 SPOTS_CFG.forEach(sp => (sp.quests || []).forEach(id => QN[id] || warn(`spot "${sp.key}" apunta a un lugar que no existe:`, id)));
 const MON = {ENE: 1, FEB: 2, MAR: 3, ABR: 4, MAY: 5, JUN: 6, JUL: 7, AGO: 8, SEP: 9, OCT: 10, NOV: 11, DIC: 12};
-function fmtDay(d) {   // '21 OCT' -> 'OCT 21' / '10月21日'
+const CJK = l => /^(ja|ko|zh)\b/.test(l);
+function fmtDay(d) {   // '21 OCT' -> 'OCT 21' / '10月21日' / '21 OTT' (the badges in trip.js are written in Spanish)
   if (lang === 'es' || !d) return d;
   const m = d.match(/^(\d+)?\s*(ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|OCT|NOV|DIC)\s*(\?)?$/);
   if (!m) return d;
-  if (lang === 'ja') return MON[m[2]] + '月' + (m[1] ? m[1] + '日' : '') + (m[3] ? '?' : '');
-  const en = {ENE: 'JAN', ABR: 'APR', AGO: 'AUG', DIC: 'DEC'}[m[2]] || m[2];
-  return en + (m[1] ? ' ' + m[1] : '') + (m[3] ? ' ?' : '');
+  let s;
+  try { s = new Intl.DateTimeFormat(lang, m[1] ? {month: 'short', day: 'numeric'} : {month: 'short'}).format(new Date(2001, MON[m[2]] - 1, +(m[1] || 1))); }
+  catch (e) { return d; }
+  return s.toLocaleUpperCase(lang) + (m[3] ? (CJK(lang) ? '?' : ' ?') : '');
 }
 const legText = L => pick(L.say, lang);
 const T = k => (UI[lang] || UI.es)[k];
@@ -516,12 +647,13 @@ function openBub(key) {
   const d = document.createElement('p'); d.className = 'bub-d';
   k.textContent = S ? pick(S.tag, lang) : '';
   if (spot) {
-    const jp = document.createElement('span'); jp.className = 'jp'; jp.textContent = pick(LBL[key], 'ja');
-    t.append(jp, lang === 'ja' ? '' : pick(LBL[key], lang));
-    d.textContent = S ? `${T('from')} ${lang === 'ja' ? (S.jp || S.name) : S.name}` : '';
+    const nat = native(LBL[key]);
+    if (nat) { const jp = document.createElement('span'); jp.className = 'jp'; jp.textContent = nat; t.appendChild(jp); }
+    if (!(nat && lang === NATIVE)) t.append(pick(LBL[key], lang));
+    d.textContent = S ? `${T('from')} ${lang === NATIVE ? (S.jp || S.name) : S.name}` : '';
   } else if (S) {
-    const jp = document.createElement('span'); jp.className = 'jp'; jp.textContent = S.jp || '';
-    t.append(jp, lang === 'ja' && S.jp ? '' : S.name);
+    if (S.jp) { const jp = document.createElement('span'); jp.className = 'jp'; jp.textContent = S.jp; t.appendChild(jp); }
+    if (!(S.jp && lang === NATIVE)) t.append(S.name);
     d.textContent = stageLine(S, lang);
   }
   bub.setAttribute('aria-label', t.textContent);
@@ -534,7 +666,7 @@ function openBub(key) {
       const w = document.createElement('span'); w.className = 'w' + (q.tour ? '' : ' side'); w.textContent = q.when || (q.tour ? T('tour') : '✦');
       const nm = document.createElement('span'); nm.textContent = q.name;
       const ex = document.createElement('span'); ex.className = 'x';
-      if (q.photos) ex.append(lang === 'ja' ? `${q.photos}${T('photos')} ` : `×${q.photos} ${T('photos')} `);
+      if (q.photos) ex.append(T('photos').replace('{n}', q.photos) + ' ');
       if (q.done) { const ok = document.createElement('span'); ok.className = 'ok'; ok.textContent = '✓'; ex.appendChild(ok); }
       b.append(w, nm, ex);
       b.addEventListener('click', () => { closeBub(); if (q.li) { if (window.__openStageOf) window.__openStageOf(q.li); q.li.scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block: 'center'}); q.li.classList.remove('flash'); void q.li.offsetWidth; q.li.classList.add('flash'); } });

@@ -2,6 +2,13 @@
 
 Diario de viaje pixel (JRPG) que se publica como artifact de Claude. El usuario suele pedir "crea mi viaje a X", "añade este lugar", "hoy fuimos a Y" o "cambia las fechas". Responde en el idioma del usuario.
 
+## Al empezar una sesión
+
+El hook de inicio (`scripts/trip-status.js`) deja en tu contexto el estado del viaje. Si no lo ves, ejecútalo tú.
+
+- **Sin viaje propio** (`trip.js` no existe o tiene `demo: true`): en tu primera respuesta, aunque solo digan "hola", da la bienvenida y ofrece crear su viaje con la skill `nuevo-viaje` (o ver el ejemplo). No esperes a que sepan qué pedir.
+- **Con viaje propio**: modo diario. Atiende cambios ("añade este lugar", "hoy fuimos a Y") y vuelve a publicar en el mismo `url`.
+
 ## Regla principal
 
 **Todo lo que es del viaje va en `trip.js`.** El motor (`js/engine.js`, `js/photos.js`, `js/nav.js`, `css/quest.css`, `index.html`) no nombra lugares, fechas ni personas. Si un cambio necesita tocar el motor, que sirva a cualquier viaje y se configure desde `trip.js`.
@@ -37,6 +44,7 @@ capabilities: {"db": {}, "assets": {}}
 
 - Viaje nuevo = artifact nuevo (sin `url`): empieza con la base de datos vacía.
 - Para actualizar un viaje ya publicado, pasa su `url` y, antes, lee la versión publicada.
+- El `url` de cada clon se guarda en `.tripfolio.local.json` (`{"url", "tripId", "publishedAt"}`, fuera de git). Después de publicar, actualízalo. Si falta, busca el artifact con `Artifact list` o pregúntale al usuario antes de crear uno nuevo.
 - La página es privada hasta que el dueño la comparte. Para subir fotos hace falta acceso de editor; para nombres y comentarios, de colaborador.
 
 ## Estilo

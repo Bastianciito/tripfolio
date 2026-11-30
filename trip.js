@@ -11,9 +11,10 @@
 
    Convenciones
    · Fechas: 'AAAA-MM-DD'.
-   · Textos con idiomas: {es: '…', en: '…', ja: '…'}. El español se usa en
-     toda la página; el inglés y el japonés solo en la sección del mapa
-     (selector de idioma). Si falta un idioma se usa el español.
+   · Textos con idiomas: {es: '…', en: '…', ja: '…'} con los códigos de `langs`.
+     El español se usa en toda la página; los demás idiomas solo en la sección
+     del mapa (selector de idioma). Si falta un idioma se usa el español.
+   · `jp` en etapas y lugares = nombre en la escritura local (`nativeLang`).
    · Coordenadas: [longitud, latitud].
    · Sprites: nombres de la biblioteca de index.html (plane, ramen, tower,
      torii, otorii, pagoda, castle, castle-osaka, castle-himeji, castle-kuma,
@@ -26,15 +27,27 @@
 window.TRIP = {
 
   /* ---------- identidad ---------- */
+  demo: true,                      // true = es el viaje de ejemplo: Claude ofrece crear el tuyo. Bórralo en un viaje real.
   id: 'japon-quest-2026',          // prefijo de lo que cada móvil recuerda (casillas, idioma, jugador)
   title: 'Japón Quest 2026',       // título de la pestaña del navegador
   start: '2026-10-21',             // primer día del viaje
   end: '2026-11-24',               // último día del viaje (la noche de este día se pasa volando)
   tz: 'Asia/Tokyo',                // zona horaria del destino: define el día de cada foto para todos
 
+  /* ---------- idiomas del mapa ----------
+     langs: códigos que ofrece el selector del mapa, el primero es el inicial (cualquiera: 'it', 'pt-BR'…).
+     Traen textos propios es, en, pt, fr, it, de, ja, ko y zh; para otro idioma, escríbelos en
+     `ui: {xx: {map: 'MAPA', hint: '…'}}` (las claves que falten salen en inglés; ver UI en js/engine.js).
+     nativeLang: idioma de la escritura local; sus nombres salen en color junto al nombre traducido.
+     langNames: texto opcional de cada botón (por defecto el código en mayúsculas). */
+  langs: ['es', 'en', 'ja'],
+  nativeLang: 'ja',
+
   /* ---------- portada ---------- */
   hero: {
-    theme: 'japan-autumn',         // escena animada: 'japan-autumn' (Fuji, pagoda, momiji, shinkansen) o 'night' (genérica)
+    theme: 'japan-autumn',         // escena animada: 'japan-autumn' (Fuji, pagoda, momiji, shinkansen), 'mountain'
+                                   // (cumbres nevadas y lago), 'beach' (atardecer, palmera, velero), 'city' (skyline
+                                   // nocturno con tren) o 'night' (genérica)
     kicker: '21.10 → 24.11.2026',
     big: '日本クエスト',            // título grande (puede ser en cualquier escritura)
     sub: 'JAPÓN QUEST',

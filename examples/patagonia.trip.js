@@ -3,7 +3,7 @@
    La costa del mapa es un polígono aproximado: para un viaje real conviene uno más fino. */
 window.TRIP = {
   id: 'demo-sur', title: 'Sur Quest', start: '2027-02-10', end: '2027-02-14', tz: 'America/Santiago', langs: ['es', 'en'],
-  hero: {theme: 'night', kicker: '10.02 → 14.02.2027', big: 'SUR QUEST', sub: 'PATAGONIA'},
+  hero: {theme: 'mountain', kicker: '10.02 → 14.02.2027', big: 'SUR QUEST', sub: 'PATAGONIA'},
   flavor: {map: 'Ruta', calendar: 'Días', stages: 'Etapas', album: 'Fotos', party: 'Grupo'},
   stats: [['Días', 'days'], ['Noches', 'nights'], ['Bases', 'bases'], ['Lugares', 'quests']],
   countdown: {before: 'Faltan {n} días para salir', during: 'Día {n} de {total} · Hoy en {base}', after: '*FIN* · Viaje completado.'},
